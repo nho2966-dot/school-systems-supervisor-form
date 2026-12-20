@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>استمارة زيارة أخصائي الأنظمة المدرسية</title>
+<style>
+:root{--navy:#1F4E78;--blue:#2E75B6;--accent:#BF8F00;--bg:#eef1f5;--card:#fff;--text:#1a1f27;--muted:#5b6472;--border:#d8dee6;--input:#fff;--warnbg:#fff3cd;--warntext:#7a5c00;--warnborder:#ffe08a;--danger:#b3261e;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#13161a;--card:#1c2026;--text:#e8eaed;--muted:#9aa4b2;--border:#343b43;--input:#20252c;--warnbg:#3a2f12;--warntext:#ffd666;--warnborder:#5c4a1a;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--text);padding-bottom:40px}
+header{background:var(--navy);color:#fff;padding:18px 16px 14px;text-align:center}
+header h1{margin:0 0 6px;font-size:1.3rem}header p{margin:0 auto;font-size:.8rem;color:#cfdcec;max-width:760px;line-height:1.5}
+#scoreBar{position:sticky;top:0;z-index:15;background:var(--blue);color:#fff;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;align-items:center;font-size:.9rem;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+#ratingPill{background:var(--accent);padding:3px 12px;border-radius:999px;font-weight:bold;color:#fff}
+main{max-width:860px;margin:16px auto;padding:0 12px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:12px}
+details{background:var(--card);border:1px solid var(--border);border-radius:10px;margin-bottom:12px;overflow:hidden}
+summary{cursor:pointer;background:var(--blue);color:#fff;padding:10px 14px;font-weight:bold;list-style:none;font-size:.95rem}
+summary::-webkit-details-marker{display:none}summary::before{content:"▸ "}details[open] summary::before{content:"▾ "}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;border-top:1px solid var(--border)}
+.row label{flex:1 1 320px;font-size:.88rem;font-weight:600}
+.row input,.row select,.row textarea{flex:1 1 220px;padding:8px 9px;border:1px solid var(--border);border-radius:6px;background:var(--input);color:var(--text);font-size:.9rem;font-family:inherit}
+textarea{min-height:64px;resize:vertical}select.scored{font-weight:bold}
+button{background:var(--navy);color:#fff;border:none;padding:10px 18px;border-radius:8px;font-size:.9rem;cursor:pointer;font-family:inherit}
+button.secondary{background:var(--blue)}button.ghost{background:transparent;color:var(--navy);border:1px solid var(--border)}
+button.danger{background:var(--danger)}button:disabled{opacity:.5;cursor:not-allowed}
+.actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:18px 0}
+.alerts{padding:10px 14px;border-radius:8px;font-size:.85rem;background:var(--warnbg);color:var(--warntext);border:1px solid var(--warnborder);margin-bottom:12px}
+.muted{color:var(--muted);font-size:.82rem}.error{color:var(--danger);font-size:.88rem}
+table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{border-bottom:1px solid var(--border);padding:8px 6px;text-align:right;vertical-align:top}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.toolbar input[type=search]{flex:1 1 220px;padding:9px;border:1px solid var(--border);border-radius:8px;background:var(--input);color:var(--text);font-family:inherit}
+#progressWrap{background:var(--border);border-radius:6px;overflow:hidden;height:8px;margin:10px 0}
+#progressBar{height:100%;width:0%;background:var(--accent);transition:width .3s}
+.login{max-width:420px;margin:40px auto}.login input{width:100%;padding:10px;margin:6px 0 12px;border:1px solid var(--border);border-radius:8px;background:var(--input);color:var(--text);font-family:inherit}
+.login label{font-weight:600;font-size:.88rem}.login button{width:100%}
+.hidden{display:none!important}footer{text-align:center;color:var(--muted);font-size:.75rem;padding:10px}
+.sigRow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;border-top:1px solid var(--border)}
+.sigRow label{flex:1 1 100%;font-weight:600;font-size:.88rem}
+.sigRow input{flex:1 1 200px;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--input);color:var(--text);font-family:inherit}
+@media print{.no-print{display:none!important}body{background:#fff;color:#000}details{break-inside:avoid;border-color:#999}summary{background:#ddd;color:#000}header{background:#fff;color:#000}header p{color:#333}#scoreBar{background:#eee;color:#000;position:static;box-shadow:none}}
+</style>
+</head>
+<body>
+<header>
+<h1>📋 استمارة زيارة أخصائي الأنظمة المدرسية</h1>
+<p>مُعدَّة وفق بطاقة وصف وظيفة أخصائي الأنظمة المدرسية الصادرة عن وزارة التربية والتعليم - سلطنة عُمان. تُحسب النتيجة تلقائيًا، وتُحفظ الزيارات في قاعدة بيانات المشرفين؛ المدير يرى كل الزيارات، وكل مشرف يرى زياراته فقط.</p>
+</header>
+
+<main>
+<!-- تسجيل الدخول -->
+<section id="loginView" class="card login">
+<h2>تسجيل الدخول</h2>
+<p class="muted">الدخول للمشرفين المدعوين فقط، ولا يوجد تسجيل عام. إذا لم يكن لديك حساب تواصل مع مدير النظام.</p>
+<form id="loginForm">
+<label for="loginEmail">البريد الإلكتروني</label>
+<input id="loginEmail" type="email" required autocomplete="username" dir="ltr">
+<label for="loginPassword">كلمة المرور</label>
+<input id="loginPassword" type="password" required autocomplete="current-password" dir="ltr">
+<button type="submit" id="loginBtn">دخول</button>
+<p id="loginError" class="error"></p>
+</form>
+</section>
+
+<!-- التطبيق -->
+<section id="appView" class="hidden">
+<div class="toolbar no-print">
+<span id="userInfo" class="muted"></span>
+<span style="flex:1"></span>
+<button type="button" id="navRegistry" class="secondary">🗂️ سجل الزيارات</button>
+<button type="button" id="navNew">➕ زيارة جديدة</button>
+<button type="button" id="navImport" class="secondary hidden">📥 استيراد البيانات الأساسية</button>
+<button type="button" id="signOutBtn" class="ghost">تسجيل الخروج</button>
+</div>
+
+<!-- السجل -->
+<div id="registryView">
+<div class="toolbar no-print">
+<input type="search" id="searchBox" placeholder="ابحث باسم المدرسة أو الأخصائي أو المشرف...">
+<button type="button" id="exportCsvBtn" class="secondary">تصدير CSV للظاهرة</button>
+<button type="button" id="refreshBtn" class="ghost">تحديث</button>
+</div>
+<div class="card">
+<p id="registryStatus" class="muted">جارٍ التحميل...</p>
+<div style="overflow-x:auto"><table id="visitsTable" class="hidden">
+<thead><tr><th>المدرسة</th><th>الأخصائي</th><th>تاريخ الزيارة</th><th>النتيجة</th><th>تاريخ الحفظ</th><th>حالة التعديل</th><th class="no-print">إجراءات</th></tr></thead>
+<tbody id="visitsBody"></tbody>
+</table></div>
+</div>
+</div>
+
+<!-- الاستيراد (للمدير) -->
+<div id="importView" class="hidden">
+<div class="card">
+<h3>استيراد البيانات الأساسية (المدارس والأخصائيون)</h3>
+<p class="muted">ملف Excel ‏(.xlsx/.xls) أو CSV بعناوين عربية مثل: اسم المدرسة، رمز المدرسة، جنس الطلبة، ولاية المدرسة، اسم الأخصائي، المسمى الوظيفي، الدرجة المالية، المؤهل العلمي والتخصص، سنوات الخبرة، سنة التعيين، الحالة الصحية. تُحفظ السجلات في قاعدة البيانات وتُعبَّأ تلقائيًا في الاستمارة عند اختيار المدرسة أو الأخصائي. الاستيراد للمدير فقط.</p>
+<input type="file" id="importFile" accept=".xlsx,.xls,.csv">
+<div id="importPreview" style="margin-top:12px"></div>
+<div class="actions" style="justify-content:flex-start">
+<button type="button" id="importSaveBtn" class="hidden">حفظ السجلات المستوردة</button>
+</div>
+<p id="importStatus" class="muted"></p>
+</div>
+</div>
+
+<!-- نموذج الزيارة -->
+<div id="formView" class="hidden">
+<div id="scoreBar" class="no-print">
+<span>مجموع النقاط: <b id="totPts">0</b> / <b id="maxPts">0</b></span>
+<span>النسبة: <b id="pct">0%</b></span>
+<span id="ratingPill">لا توجد بيانات كافية</span>
+</div>
+<div id="progressWrap" class="no-print"><div id="progressBar"></div></div>
+<div id="smartAlerts" class="alerts hidden"></div>
+<p id="visitMeta" class="muted"></p>
+<form id="visitForm"><div id="formFields"></div></form>
+<div class="actions no-print">
+<button type="button" id="saveBtn">💾 حفظ الزيارة</button>
+<button type="button" id="printBtn" class="secondary">🖨️ طباعة / PDF</button>
+<button type="button" id="backBtn" class="ghost">رجوع للسجل</button>
+</div>
+<p id="saveStatus" class="muted" style="text-align:center"></p>
+</div>
+</section>
+</main>
+<footer>بيانات الزيارات محفوظة في قاعدة بيانات Supabase الخاصة بمدير النظام، والصلاحيات مفروضة في قاعدة البيانات نفسها.</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+"use strict";
+const SUPABASE_URL = "https://krfpzytyjxwyaulplrrx.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_pJr1HECFr14vHkqCXoeDEg_zn4fr4LJ";
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+const SECTIONS = [
+["بيانات الزيارة",[["العام الدراسي","text"],["رقم الزيارة","number"],["تاريخ الزيارة","date"],["اسم المشرف القائم بالزيارة","text"]]],
+["البيانات الأساسية للمدرسة",[["اسم المدرسة","text"],["رمز المدرسة","text"],["جنس الطلبة","text"],["ولاية المدرسة","text"]]],
+["بيانات أخصائي الأنظمة المدرسية",[["اسم أخصائي الأنظمة المدرسية","text"],["المسمى الوظيفي","rank"],["الدرجة المالية","finrank"],["المؤهل العلمي والتخصص","text"],["سنوات الخبرة في مجال العمل","number"],["سنة التعيين","text"],["الحالة الصحية للأخصائي","text"],["هل سبق انتداب الأخصائي؟","yesno"]]],
+["تفاصيل الانتداب (إن وجد)",[["عدد المدارس المنتدب إليها كليًا وجزئيًا","number"],["الأعوام الدراسية التي انتُدب فيها الأخصائي كليًا أو جزئيًا","text"],["أسماء المدارس المنتدب إليها (كليًا وجزئيًا)","text"],["عدد المدارس المنتدب إليها كليًا","number"],["الأعوام الدراسية التي انتُدب فيها الأخصائي كليًا","text"],["أسماء المدارس المنتدب إليها كليًا","text"],["عدد المدارس المنتدب إليها جزئيًا","number"],["الأعوام الدراسية التي انتُدب فيها الأخصائي جزئيًا","text"],["أسماء المدارس المنتدب إليها جزئيًا","text"]]],
+["الالتزام المهني والسلوكي",[["الالتزام بأخلاقيات المهنة والقوانين واللوائح والقرارات المنظمة للعمل سلوكًا وعملًا","duty"],["الالتزام بحضور الطابور المدرسي والمشاركة في تنظيمه","duty"],["المشاركة في أعمال المناوبة اليومية ومتابعة الانتظام الطلابي","duty"],["تعزيز الانتماء والولاء الوطني والوظيفي لدى منسوبي المدرسة","duty"],["غرس القيم والأخلاق الحميدة في المدرسة","duty"]]],
+["التخطيط والتقارير",[["المشاركة في إعداد خطة المدرسة وتنفيذها وتقويمها","duty"],["وضع برنامج زمني لتنفيذ واجباته ومسؤولياته، يتضمن مهام وبرامج زمنية لتفعيل الأنظمة المدرسية المحوسبة، ضمن خطة المدرسة بإشراف مدير المدرسة","duty"],["إعداد تقارير دورية فصلية عن سير العمل وتحديات النظام، ورفعها لمدير المدرسة والمشرف المختص","duty"]]],
+["إدارة الأنظمة والبيانات المحوسبة",[["تقديم المعاونة الفنية في إدخال جميع أشكال وأنظمة بيانات العاملين بالمدرسة","duty"],["إعداد أنظمة البيانات الخاصة بالعاملين والطلبة باستخدام نظم تقنية المعلومات الحديثة","duty"],["متابعة تدفق البيانات والمعلومات الخاصة بالعاملين في المدرسة","duty"],["متابعة تفعيل جميع الأنظمة المحوسبة المعتمدة داخل المدرسة بفاعلية ودقة، والتأكد من فاعليتها في المرافق التعليمية لدعم عمليات التعليم والتقويم","duty"],["إدخال غياب الطلبة والأعذار المقدمة منهم في البوابة التعليمية بالتنسيق مع مجلس إدارة المدرسة","duty"],["إدخال المعلومات الأساسية الخاصة بالمدرسة والتحقق من مصداقيتها","duty"],["إدخال محددات الجدول المدرسي وحصص الاحتياط وجدول المناوبة في الأنظمة المحوسبة","duty"],["التنسيق مع إدارة المدرسة والهيئة التعليمية وأولياء الأمور لمتابعة بيانات الطلبة (المستجدين وغيرهم) وتحديثها، ومتابعة تدفقها ومعالجة المشكلات التقنية المرتبطة بها","duty"],["توزيع الطلبة على الشُّعب الاختيارية (للصف 11-12)","duty"],["متابعة إدخال درجات الطلبة والإجراءات المصاحبة بالتنسيق مع الإدارة والمعلمين ولجان الامتحانات","duty"],["متابعة إدخال التقارير الوصفية للطلبة بالبوابة التعليمية","duty"],["التأكد من استكمال نوافذ البوابة التعليمية الخاصة بنتائج الطلبة واعتمادها نهاية كل فصل دراسي","duty"],["التحقق من مصداقية التقارير والإحصائيات التي تقدمها الأنظمة المحوسبة","duty"],["التحقق من دقة وصحة بيانات الطلبة والمدرسة قبل اعتمادها في الأنظمة المحوسبة، والحفاظ على سلامتها وسريتها","duty"],["توظيف البرامج المحوسبة في أداء المهام الموكلة إليه","duty"]]],
+["التوعية والتدريب والتواصل المجتمعي",[["إدارة وتنفيذ خطط التثقيف والتوعية وتدريب أعضاء الهيئة التعليمية وبقية المستفيدين على استخدام الأنظمة المحوسبة المختلفة","duty"],["عدد البرامج التوعوية المنفذة","number"],["أسماء البرامج التوعوية","text"],["إدارة وتنفيذ وتوثيق خطط التوعية والإرشاد لنشر ثقافة الاستخدام الآمن والفاعل للأنظمة الإلكترونية بين الطلبة وأولياء الأمور والهيئة التعليمية والمجتمع المحلي، عبر الندوات واللقاءات الدورية","duty"],["توثيق التعاون بين المدرسة والبيت والمجتمع المحلي في مجال عمله","duty"],["الاشتراك في الدورات التدريبية لتطوير المهارات التي تتيحها الوزارة","duty"],["العمل على تطوير المعارف المهنية وتعزيز الخبرات العملية","duty"]]],
+["المشاركة المؤسسية",[["إجراء الاتصالات والتنسيق والمشاركة في الاجتماعات واللجان داخل وخارج المديرية","duty"],["المشاركة في أعمال الامتحانات والمراقبة والتصحيح، بما في ذلك تعليم الكبار ومحو الأمية","duty"],["المشاركة في إعداد البحوث والدراسات الميدانية وتوظيف نتائجها في مجال عمله","duty"],["المشاركة في عمليات تقويم أداء المدرسة","duty"],["المشاركة في أعمال المجالس واللجان المدرسية وحضور الاجتماعات المدرسية","duty"],["العمل على التجديد والتطوير وتقديم مقترحات لتطوير الأنظمة المحوسبة وتحسين أدائها بما يخدم الأداء المدرسي، في ضوء لوائح وأنظمة عمله","duty"],["المشاركة في عمليات التقويم الذاتي وتقويم أدائه الوظيفي","duty"],["القيام بما يُسند إليه من أعمال أخرى مماثلة بتكليف من مدير المدرسة أو المشرف المختص","duty"]]],
+["الجدول المدرسي",[["الجدول المدرسي مكتمل ومُصدَّر للبوابة التعليمية","check"],["الأخصائي متمكّن من إعداد الجدول المدرسي الآلي","check"],["من القائم بأعمال الجدول المدرسي","text"],["الجدول المدرسي محدَّث في البوابة التعليمية ومطابق للواقع","check"]]],
+["الملاحظات",[["ملاحظات المشرف","long"],["ملاحظات ومقترحات مدير المدرسة","long"]]]
+];
+const OPTS = {
+  rank:["","رابع","ثالث","ثاني","أول"],
+  finrank:["","العاشرة","التاسعة","الثامنة"],
+  yesno:["","نعم","لا"],
+  check:["","نعم","لا"],
+  duty:["","نعم","جزئيًا","لا","لا ينطبق"]
+};
+const HEALTH = ["جيدة","جيدة مع ملاحظات","متوسطة","ضعيفة","إجازة مرضية","أخرى"];
+const HEALTH_DETAILS = {
+  "جيدة مع ملاحظات":["مرض مزمن","إعاقة حركية","ضعف نظر","ضعف سمع","حمل","تحت متابعة طبية","أخرى"],
+  "متوسطة":["مرض مزمن","إعاقة حركية","ضعف نظر","ضعف سمع","حمل","تحت متابعة طبية","يحتاج تخفيف أعباء","أخرى"],
+  "ضعيفة":["مرض مزمن","عجز جزئي","تحت علاج","يحتاج تخفيف أعباء","توصية طبية بالإعفاء من بعض المهام","أخرى"],
+  "إجازة مرضية":["إجازة قصيرة","إجازة طويلة","إجازات متكررة","إجازة أمومة","أخرى"]
+};
+const WILAYATS = ["مسقط","مطرح","العامرات","بوشر","السيب","قريات","صلالة","طاقة","مرباط","سدح","رخيوت","ضلكوت","المزيونة","مقشن","شليم وجزر الحلانيات","ثمريت","نزوى","بهلاء","منح","الحمراء","أدم","إزكي","سمائل","بدبد","عبري","ينقل","ضنك","صحار","شناص","لوى","صحم","الخابورة","السويق","الرستاق","العوابي","نخل","وادي المعاول","بركاء","المصنعة","خصب","بخا","دبا","مدحاء","البريمي","محضة","السنينة","إبراء","المضيبي","بدية","القابل","وادي بني خالد","دماء والطائيين","صور","الكامل والوافي","جعلان بني بو حسن","جعلان بني بو علي","مصيرة","هيما","محوت","الدقم","الجازر"];
+const QUALIFICATIONS = ["","دبلوم عام","دبلوم","بكالوريوس","ماجستير","دكتوراه","أخرى"];
+const SPECIALIZATIONS = ["","تقنية المعلومات","علوم الحاسب","نظم المعلومات","هندسة الحاسب","تكنولوجيا التعليم","إدارة أعمال","تربية","أخرى"];
+const NOTE_TEMPLATES = {
+  "f_10_0":["يؤدي الأخصائي مهامه بانتظام، ويُوصى بمواصلة تطوير مهاراته في الأنظمة المحوسبة.","لوحظت حاجة إلى متابعة إدخال البيانات وتحديثها أولًا بأول في البوابة التعليمية.","يُوصى بتفعيل خطط التوعية والتدريب للهيئة التعليمية والطلبة على الأنظمة المحوسبة."],
+  "f_10_1":["تتعاون إدارة المدرسة مع الأخصائي وتدعم تفعيل الأنظمة المحوسبة.","يُقترح توفير دعم فني إضافي للأخصائي عند الحاجة."]
+};
+
+let currentUser = null, currentProfile = null, visits = [], referenceRecords = [];
+let currentVisit = null; // {id, created_at, supervisor_id} أو null لزيارة جديدة
+let readOnly = false, importRows = [];
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function show(view){ ["registryView","importView","formView"].forEach(v=>$(v).classList.toggle("hidden", v!==view)); }
+function fmtDateTime(iso){ return iso ? new Date(iso).toLocaleString("ar-OM",{dateStyle:"medium",timeStyle:"short"}) : "—"; }
+function deadlineInfo(v){
+  const created = new Date(v.created_at).getTime();
+  const deadline = created + 5*24*60*60*1000;
+  const ms = deadline - Date.now();
+  const mine = currentUser && v.supervisor_id === currentUser.id;
+  if(ms <= 0) return {locked:true, mine, text:"مقفلة (انتهت مهلة 5 أيام)"};
+  const d = Math.floor(ms/86400000), h = Math.floor(ms%86400000/3600000);
+  return {locked:false, mine, text:"متبقٍ للتعديل/الحذف: " + (d? d+" يوم و":"") + h + " ساعة"};
+}
+
+/* ---------- بناء النموذج ---------- */
+function optionsHtml(list, placeholder){
+  return list.map(o=>`<option value="${esc(o)}">${esc(o||placeholder||"— اختر —")}</option>`).join("");
+}
+function fieldHtml(si, ii, label, type){
+  const id = "f_"+si+"_"+ii, key = si+"_"+ii;
+  const wrap = inner => `<div class="row" id="row_${key}"><label for="${id}">${esc(label)}</label>${inner}</div>`;
+  if(key==="0_0"){ // العام الدراسي
+    const y = new Date().getFullYear(); const years=[];
+    for(let i=y-3;i<=y+1;i++) years.push(i+"/"+(i+1));
+    return wrap(`<select id="${id}">${optionsHtml(["",...years])}</select>`);
+  }
+  if(key==="0_1"){ // رقم الزيارة
+    const nums=[""]; for(let i=1;i<=10;i++) nums.push(String(i)); nums.push("أخرى");
+    return wrap(`<select id="${id}">${optionsHtml(nums)}</select><input id="${id}_other" class="hidden" placeholder="حدّد رقم الزيارة">`);
+  }
+  if(key==="1_0") return wrap(`<input id="${id}" list="schoolList" autocomplete="off" placeholder="اختر أو اكتب اسم المدرسة"><datalist id="schoolList"></datalist>`);
+  if(key==="1_2") return wrap(`<select id="${id}">${optionsHtml(["","ذكور","إناث","مختلط","أخرى"])}</select>`);
+  if(key==="1_3") return wrap(`<select id="${id}">${optionsHtml(["",...WILAYATS])}</select>`);
+  if(key==="2_0") return wrap(`<input id="${id}" list="specialistList" autocomplete="off" placeholder="اختر أو اكتب اسم الأخصائي"><datalist id="specialistList"></datalist>`);
+  if(key==="2_3") return wrap(`<select id="qualSel" aria-label="المؤهل العلمي">${optionsHtml(QUALIFICATIONS,"— المؤهل —")}</select><select id="specSel" aria-label="التخصص">${optionsHtml(SPECIALIZATIONS,"— التخصص —")}</select><input id="qualOther" class="hidden" placeholder="حدّد المؤهل/التخصص">`);
+  if(key==="2_4"){ const yrs=[""]; for(let i=0;i<=40;i++) yrs.push(String(i)); yrs.push("أكثر من 40");
+    return wrap(`<select id="${id}">${optionsHtml(yrs)}</select>`); }
+  if(key==="2_5"){ const y=new Date().getFullYear(); const yrs=[""]; for(let i=y+1;i>=1990;i--) yrs.push(String(i));
+    return wrap(`<select id="${id}">${optionsHtml(yrs)}</select>`); }
+  if(key==="2_6") return wrap(`<select id="${id}">${optionsHtml(HEALTH)}</select>
+    <span id="healthDetailWrap" class="hidden" style="flex:1 1 220px;display:flex;gap:8px;flex-wrap:wrap">
+      <select id="healthDetail" aria-label="تفاصيل الحالة الصحية" style="flex:1 1 200px;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--input);color:var(--text);font-family:inherit"></select>
+      <input id="healthOther" class="hidden" placeholder="حدّد الحالة الصحية" style="flex:1 1 200px;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--input);color:var(--text);font-family:inherit">
+    </span>`) +
+    `<div class="row hidden" id="row_health_notes"><label for="healthNotes">ملاحظات الحالة الصحية / أثرها على العمل</label><input id="healthNotes"></div>`;
+  if(key==="7_1"){ const nums=[""]; for(let i=0;i<=30;i++) nums.push(String(i)); nums.push("أكثر من 30");
+    return wrap(`<select id="${id}">${optionsHtml(nums)}</select>`); }
+  if(key==="9_2") return wrap(`<select id="${id}">${optionsHtml(["","أخصائي الأنظمة نفسه","مدير المدرسة","مساعد المدير","معلم","لجنة الجدول","أخرى"])}</select><input id="${id}_other" class="hidden" placeholder="حدّد القائم بأعمال الجدول">`);
+  if(type==="long"){
+    const tpl = NOTE_TEMPLATES[id] ? `<select id="${id}_tpl" class="no-print" aria-label="قوالب جاهزة"><option value="">— قالب جاهز (اختياري) —</option>${NOTE_TEMPLATES[id].map(t=>`<option value="${esc(t)}">${esc(t.slice(0,60))}…</option>`).join("")}</select>` : "";
+    return wrap(tpl+`<textarea id="${id}"></textarea>`);
+  }
+  if(type==="text"||type==="number"||type==="date") return wrap(`<input id="${id}" type="${type}">`);
+  const scored = (type==="duty"||type==="check");
+  return wrap(`<select id="${id}"${scored?` class="scored" data-kind="${type}"`:""}>${optionsHtml(OPTS[type]||[""])}</select>`);
+}
+function buildForm(){
+  let html = "";
+  SECTIONS.forEach((sec,si)=>{
+    html += `<details open data-sec="${si}"><summary data-base="${esc(sec[0])}">${esc(sec[0])}</summary>`;
+    sec[1].forEach((it,ii)=>{ html += fieldHtml(si,ii,it[0],it[1]); });
+    html += `</details>`;
+  });
+  html += `<details open><summary>التوقيعات</summary>
+    <div class="sigRow"><label>توقيع المشرف القائم بالزيارة</label><input id="sig1name" placeholder="الاسم"><input id="sig1date" type="date"></div>
+    <div class="sigRow"><label>توقيع مدير المدرسة</label><input id="sig2name" placeholder="الاسم"><input id="sig2date" type="date"></div></details>`;
+  $("formFields").innerHTML = html;
+}
+
+/* ---------- النقاط والعرض الشرطي ---------- */
+function pts(kind,val){
+  if(kind==="duty"){ if(val==="نعم")return 2; if(val==="جزئيًا")return 1; if(val==="لا")return 0; return null; }
+  if(kind==="check"){ if(val==="نعم")return 2; if(val==="لا")return 0; return null; }
+  return null;
+}
+function score(){
+  let tot=0,cnt=0;
+  document.querySelectorAll("select.scored").forEach(sel=>{ const p=pts(sel.dataset.kind,sel.value); if(p!==null){tot+=p;cnt++;} });
+  const max=cnt*2, pct=max?tot/max*100:0;
+  let rating="لا توجد بيانات كافية";
+  if(cnt>0) rating = pct>=90?"ممتاز":pct>=80?"جيد جدًا":pct>=70?"جيد":pct>=60?"مقبول":"ضعيف";
+  return {tot,max,pct:Math.round(pct*10)/10,rating,cnt};
+}
+function recalc(){
+  const s=score();
+  $("totPts").textContent=s.tot; $("maxPts").textContent=s.max;
+  $("pct").textContent=s.pct+"%"; $("ratingPill").textContent=s.rating;
+  const sec3=document.querySelector('details[data-sec="3"]');
+  if(sec3) sec3.style.display = ($("f_2_7")?.value==="نعم") ? "" : "none";
+  const rw=$("row_9_2"); if(rw) rw.style.display = ($("f_9_1")?.value==="لا") ? "" : "none";
+  const aw=$("f_7_0")?.value, awActive=(aw==="نعم"||aw==="جزئيًا");
+  ["row_7_1","row_7_2"].forEach(id=>{ const r=$(id); if(r) r.style.display=awActive?"":"none"; });
+  // الحالة الصحية
+  const health=$("f_2_6")?.value;
+  const detailWrap=$("healthDetailWrap"), detailSel=$("healthDetail");
+  if(detailWrap&&detailSel){
+    if(health && health!=="جيدة"){
+      detailWrap.classList.remove("hidden"); $("row_health_notes").classList.remove("hidden");
+      const opts=HEALTH_DETAILS[health]||[];
+      const cur=detailSel.value;
+      detailSel.innerHTML=optionsHtml(["",...opts],"— تفاصيل الحالة الصحية —");
+      detailSel.classList.toggle("hidden", health==="أخرى");
+      if(opts.includes(cur)) detailSel.value=cur;
+      $("healthOther").classList.toggle("hidden", !(health==="أخرى"||detailSel.value==="أخرى"));
+    }else{
+      detailWrap.classList.add("hidden"); $("row_health_notes").classList.add("hidden");
+      if(detailSel) detailSel.value=""; if($("healthOther")) $("healthOther").value=""; if($("healthNotes")) $("healthNotes").value="";
+    }
+  }
+  // حقول "أخرى"
+  [["f_0_1"],["f_9_2"]].forEach(([id])=>{ const o=$(id+"_other"); if(o) o.classList.toggle("hidden", $(id)?.value!=="أخرى"); });
+  const qo=$("qualOther"); if(qo) qo.classList.toggle("hidden", !($("qualSel")?.value==="أخرى"||$("specSel")?.value==="أخرى"));
+  // نسب الأقسام والتنبيه الذكي
+  const weak=[];
+  document.querySelectorAll("details[data-sec]").forEach(det=>{
+    let t=0,c=0;
+    det.querySelectorAll("select.scored").forEach(sel=>{ const p=pts(sel.dataset.kind,sel.value); if(p!==null){t+=p;c++;} });
+    const summary=det.querySelector("summary"), base=summary.dataset.base;
+    summary.textContent = (base&&c>0) ? base+" — "+Math.round(t/(c*2)*100)+"%" : base;
+    if(c>=2 && t/(c*2)<0.6) weak.push(base+" ("+Math.round(t/(c*2)*100)+"%)");
+  });
+  const alertBox=$("smartAlerts");
+  alertBox.classList.toggle("hidden", !weak.length);
+  if(weak.length) alertBox.textContent="⚠️ تنبيه ذكي: يوجد ضعف ملحوظ في محور/محاور: "+weak.join("، ");
+  const fields=[...document.querySelectorAll("#formFields input,#formFields select,#formFields textarea")].filter(e=>e.offsetParent!==null||e.value);
+  const filled=fields.filter(e=>String(e.value||"").trim()!=="").length;
+  $("progressBar").style.width=(fields.length?Math.round(filled/fields.length*100):0)+"%";
+}
+
+/* ---------- جمع/تطبيق بيانات النموذج ---------- */
+function collectForm(){
+  const data={};
+  document.querySelectorAll("#formFields input,#formFields select,#formFields textarea").forEach(el=>{ if(el.id) data[el.id]=el.value; });
+  const q=$("qualSel")?.value||"", sp=$("specSel")?.value||"";
+  data.f_2_3=[q,sp].filter(Boolean).join(" - ");
+  if($("qualOther")?.value) data.f_2_3 += (data.f_2_3?" - ":"")+$("qualOther").value;
+  return data;
+}
+function applyForm(data){
+  data=data||{};
+  document.querySelectorAll("#formFields input,#formFields select,#formFields textarea").forEach(el=>{
+    if(el.id && data[el.id]!==undefined) el.value=data[el.id];
+  });
+  if(data.f_2_3 && !$("qualSel").value){
+    const parts=String(data.f_2_3).split(" - ");
+    if(QUALIFICATIONS.includes(parts[0])) $("qualSel").value=parts[0];
+    if(SPECIALIZATIONS.includes(parts[1])) $("specSel").value=parts[1];
+  }
+  if(!$("f_2_6").value) $("f_2_6").value="جيدة";
+  recalc();
+  // إعادة تطبيق تفاصيل الحالة بعد بناء قائمتها
+  if(data.healthDetail) $("healthDetail").value=data.healthDetail;
+  if(data.healthOther) $("healthOther").value=data.healthOther;
+  if(data.healthNotes) $("healthNotes").value=data.healthNotes;
+  recalc();
+}
+function setReadOnly(ro){
+  readOnly=ro;
+  document.querySelectorAll("#formFields input,#formFields select,#formFields textarea").forEach(el=>el.disabled=ro);
+  $("saveBtn").disabled=ro;
+  $("saveBtn").textContent = ro ? "🔒 مقفلة (قراءة فقط)" : "💾 حفظ الزيارة";
+}
+function newVisit(){
+  currentVisit=null;
+  document.querySelectorAll("#formFields input,#formFields select,#formFields textarea").forEach(el=>el.value="");
+  const now=new Date(), y=now.getFullYear();
+  $("f_0_0").value=(now.getMonth()>=8? y+"/"+(y+1) : (y-1)+"/"+y);
+  $("f_0_2").value=now.toISOString().slice(0,10);
+  $("f_2_6").value="جيدة";
+  if(currentProfile?.full_name) $("f_0_3").value=currentProfile.full_name;
+  $("visitMeta").textContent="زيارة جديدة — لم تُحفظ بعد.";
+  $("saveStatus").textContent="";
+  setReadOnly(false); recalc(); show("formView");
+}
+function openVisit(v){
+  currentVisit=v;
+  applyForm(v.form_data);
+  const info=deadlineInfo(v);
+  const editable=!info.locked && info.mine;
+  $("visitMeta").textContent="تاريخ أول حفظ: "+fmtDateTime(v.created_at)+" — "+info.text+(info.mine?"":" — زيارة مشرف آخر (قراءة فقط)");
+  $("saveStatus").textContent="";
+  setReadOnly(!editable); show("formView");
+}
+
+/* ---------- البيانات الأساسية والتعبئة التلقائية ---------- */
+async function loadReference(){
+  const {data,error}=await sb.from("reference_records").select("*").order("external_key");
+  if(error){ console.error(error); return; }
+  referenceRecords=data||[];
+  const schools=referenceRecords.filter(r=>r.kind==="school");
+  const specs=referenceRecords.filter(r=>r.kind==="specialist");
+  $("schoolList").innerHTML=schools.map(r=>`<option value="${esc(r.data.school_name||r.external_key)}">`).join("");
+  $("specialistList").innerHTML=specs.map(r=>`<option value="${esc(r.data.specialist_name||r.external_key)}">`).join("");
+}
+function fillFromRecord(d){
+  const map={school_name:"f_1_0",school_code:"f_1_1",student_gender:"f_1_2",wilayat:"f_1_3",
+    specialist_name:"f_2_0",job_title:"f_2_1",financial_grade:"f_2_2",experience_years:"f_2_4",
+    appointment_year:"f_2_5",health_status:"f_2_6",health_detail:"healthDetail",health_notes:"healthNotes"};
+  Object.entries(map).forEach(([k,id])=>{ if(d[k]!==undefined&&d[k]!==""&&$(id)) $(id).value=String(d[k]); });
+  if(d.qualification&&QUALIFICATIONS.includes(d.qualification)) $("qualSel").value=d.qualification;
+  if(d.specialization&&SPECIALIZATIONS.includes(d.specialization)) $("specSel").value=d.specialization;
+  if(d.qualification_specialization) applyForm({f_2_3:d.qualification_specialization});
+  if(!$("f_2_6").value) $("f_2_6").value="جيدة";
+  recalc();
+  if(d.health_detail) $("healthDetail").value=d.health_detail;
+  recalc();
+}
+function autofill(kind,value){
+  const rec=referenceRecords.find(r=>r.kind===kind &&
+    ((kind==="school"?r.data.school_name:r.data.specialist_name)===value || r.external_key===value));
+  if(rec) fillFromRecord(rec.data);
+}
+
+/* ---------- السجل ---------- */
+async function loadVisits(){
+  $("registryStatus").textContent="جارٍ التحميل...";
+  const {data,error}=await sb.from("visits").select("*").order("created_at",{ascending:false}).limit(500);
+  if(error){ $("registryStatus").textContent="تعذّر تحميل الزيارات: "+error.message; return; }
+  visits=data||[]; renderVisits();
+}
+function visibleVisits(){
+  const q=$("searchBox").value.trim();
+  if(!q) return visits;
+  return visits.filter(v=>[v.school_name,v.specialist_name,v.rating,v.form_data?.f_0_3].join(" ").includes(q));
+}
+function renderVisits(){
+  const list=visibleVisits();
+  $("registryStatus").textContent=list.length? ("عدد الزيارات الظاهرة: "+list.length) : "لا توجد زيارات مطابقة.";
+  $("visitsTable").classList.toggle("hidden",!list.length);
+  $("visitsBody").innerHTML=list.map(v=>{
+    const info=deadlineInfo(v), editable=!info.locked&&info.mine;
+    return `<tr><td>${esc(v.school_name||"—")}</td><td>${esc(v.specialist_name||"—")}</td>
+      <td>${esc(v.visit_date||"—")}</td><td>${esc(v.rating||"—")}${v.percentage!=null?" ("+v.percentage+"%)":""}</td>
+      <td>${fmtDateTime(v.created_at)}</td><td>${esc(info.text)}</td>
+      <td class="no-print" style="white-space:nowrap">
+        <button type="button" class="secondary" data-open="${v.id}">${editable?"فتح/تعديل":"فتح"}</button>
+        ${editable?`<button type="button" class="danger" data-del="${v.id}">حذف</button>`:""}
+      </td></tr>`;
+  }).join("");
+  document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openVisit(visits.find(v=>v.id===b.dataset.open)));
+  document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>deleteVisit(b.dataset.del));
+}
+async function deleteVisit(id){
+  if(!confirm("حذف هذه الزيارة نهائيًا؟")) return;
+  const {error}=await sb.from("visits").delete().eq("id",id);
+  if(error){ alert("تعذّر الحذف: "+error.message); return; }
+  await loadVisits();
+}
+async function saveVisit(){
+  if(readOnly) return;
+  const data=collectForm(), s=score();
+  if(!data.f_1_0?.trim()){ $("saveStatus").textContent="⚠️ أدخل اسم المدرسة قبل الحفظ."; return; }
+  const row={form_data:data,school_name:data.f_1_0.trim(),specialist_name:(data.f_2_0||"").trim(),
+    visit_date:data.f_0_2||null,total_score:s.tot,percentage:s.cnt?s.pct:null,rating:s.rating};
+  $("saveBtn").disabled=true; $("saveStatus").textContent="جارٍ الحفظ...";
+  let res;
+  if(currentVisit) res=await sb.from("visits").update(row).eq("id",currentVisit.id).select().single();
+  else res=await sb.from("visits").insert({...row,supervisor_id:currentUser.id}).select().single();
+  $("saveBtn").disabled=false;
+  if(res.error){ $("saveStatus").textContent="تعذّر الحفظ: "+res.error.message; return; }
+  currentVisit=res.data;
+  const info=deadlineInfo(currentVisit);
+  $("visitMeta").textContent="تاريخ أول حفظ: "+fmtDateTime(currentVisit.created_at)+" — "+info.text;
+  $("saveStatus").textContent="تم الحفظ ✓ "+new Date().toLocaleTimeString("ar-OM");
+  await loadVisits();
+}
+function exportCsv(){
+  const list=visibleVisits();
+  const head=["المدرسة","الأخصائي","تاريخ الزيارة","المشرف","مجموع النقاط","النسبة %","التقييم","تاريخ الحفظ"];
+  const rows=list.map(v=>[v.school_name,v.specialist_name,v.visit_date,v.form_data?.f_0_3||"",v.total_score??"",v.percentage??"",v.rating||"",v.created_at]);
+  const csv="\ufeff"+[head,...rows].map(r=>r.map(c=>`"${String(c??"").replace(/"/g,'""')}"`).join(",")).join("\r\n");
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  a.download="visits.csv"; a.click(); URL.revokeObjectURL(a.href);
+}
+
+/* ---------- استيراد Excel/CSV (للمدير) ---------- */
+const HEADER_MAP={
+  "اسم المدرسة":"school_name","المدرسة":"school_name","رمز المدرسة":"school_code","كود المدرسة":"school_code",
+  "جنس الطلبة":"student_gender","جنس الطلاب":"student_gender","ولاية المدرسة":"wilayat","الولاية":"wilayat",
+  "اسم الأخصائي":"specialist_name","اسم أخصائي الأنظمة المدرسية":"specialist_name","الأخصائي":"specialist_name",
+  "المسمى الوظيفي":"job_title","الدرجة المالية":"financial_grade",
+  "المؤهل العلمي والتخصص":"qualification_specialization","المؤهل العلمي":"qualification","المؤهل":"qualification","التخصص":"specialization",
+  "سنوات الخبرة":"experience_years","سنوات الخبرة في مجال العمل":"experience_years",
+  "سنة التعيين":"appointment_year","الحالة الصحية":"health_status","الحالة الصحية للأخصائي":"health_status",
+  "تفاصيل الحالة الصحية":"health_detail","ملاحظات الحالة الصحية":"health_notes"
+};
+function normalizeHealth(d){
+  const norm=s=>String(s||"").replace(/[إأآ]/g,"ا").replace(/ة/g,"ه").trim();
+  if(d.health_status){
+    const found=HEALTH.find(h=>norm(h)===norm(d.health_status));
+    if(found) d.health_status=found;
+    else { d.health_detail=d.health_status; d.health_status="أخرى"; }
+  }
+  if(d.health_detail && (!d.health_status||d.health_status==="جيدة")) d.health_status="جيدة مع ملاحظات";
+  return d;
+}
+async function onImportFile(e){
+  const file=e.target.files[0]; if(!file) return;
+  $("importStatus").textContent="جارٍ قراءة الملف...";
+  try{
+    const buf=await file.arrayBuffer();
+    const wb=XLSX.read(buf,{type:"array"});
+    const ws=wb.Sheets[wb.SheetNames[0]];
+    const raw=XLSX.utils.sheet_to_json(ws,{defval:""});
+    importRows=raw.map(row=>{
+      const d={};
+      Object.entries(row).forEach(([h,v])=>{ const k=HEADER_MAP[String(h).trim()]; if(k&&String(v).trim()!=="") d[k]=String(v).trim(); });
+      return normalizeHealth(d);
+    }).filter(d=>d.school_name||d.specialist_name);
+    const recognized=importRows.length;
+    $("importPreview").innerHTML = recognized
+      ? `<p>تم التعرف على <b>${recognized}</b> سجلًا. أول سجلات:</p><div style="overflow-x:auto"><table>
+         <thead><tr><th>المدرسة</th><th>الرمز</th><th>الولاية</th><th>الأخصائي</th><th>المؤهل/التخصص</th></tr></thead>
+         <tbody>${importRows.slice(0,10).map(d=>`<tr><td>${esc(d.school_name||"")}</td><td>${esc(d.school_code||"")}</td><td>${esc(d.wilayat||"")}</td><td>${esc(d.specialist_name||"")}</td><td>${esc(d.qualification_specialization||[d.qualification,d.specialization].filter(Boolean).join(" - "))}</td></tr>`).join("")}</tbody></table></div>`
+      : "<p class='error'>لم يتم التعرف على أي سجل. تأكد من عناوين الأعمدة العربية.</p>";
+    $("importSaveBtn").classList.toggle("hidden",!recognized);
+    $("importStatus").textContent="";
+  }catch(err){ $("importStatus").textContent="تعذّرت قراءة الملف: "+err.message; }
+}
+async function saveImport(){
+  const records=[];
+  importRows.forEach(d=>{
+    if(d.school_name) records.push({kind:"school",external_key:d.school_code||d.school_name,data:d});
+    if(d.specialist_name) records.push({kind:"specialist",external_key:d.specialist_name,data:d});
+  });
+  $("importSaveBtn").disabled=true; $("importStatus").textContent="جارٍ الحفظ...";
+  const {error}=await sb.from("reference_records").upsert(records,{onConflict:"kind,external_key"});
+  $("importSaveBtn").disabled=false;
+  if(error){ $("importStatus").textContent="تعذّر الحفظ: "+error.message; return; }
+  $("importStatus").textContent="تم حفظ "+records.length+" سجلًا أساسيًا ✓";
+  await loadReference();
+}
+
+/* ---------- الدخول والتهيئة ---------- */
+async function afterLogin(user){
+  currentUser=user;
+  const {data:profile}=await sb.from("profiles").select("*").eq("id",user.id).single();
+  currentProfile=profile||null;
+  const isAdmin=profile?.role==="admin";
+  $("userInfo").textContent=(profile?.full_name||user.email)+" — "+(isAdmin?"مدير (يرى كل الزيارات)":"مشرف (يرى زياراته فقط)");
+  $("navImport").classList.toggle("hidden",!isAdmin);
+  $("loginView").classList.add("hidden"); $("appView").classList.remove("hidden");
+  show("registryView");
+  await Promise.all([loadVisits(),loadReference()]);
+}
+function afterLogout(){
+  currentUser=null; currentProfile=null; visits=[]; currentVisit=null;
+  $("appView").classList.add("hidden"); $("loginView").classList.remove("hidden");
+}
+$("loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  $("loginBtn").disabled=true; $("loginError").textContent="";
+  const {data,error}=await sb.auth.signInWithPassword({email:$("loginEmail").value.trim(),password:$("loginPassword").value});
+  $("loginBtn").disabled=false;
+  if(error){ $("loginError").textContent="تعذّر الدخول: تأكد من البريد وكلمة المرور."; return; }
+  await afterLogin(data.user);
+});
+$("signOutBtn").onclick=async()=>{ await sb.auth.signOut(); afterLogout(); };
+$("navRegistry").onclick=()=>{ show("registryView"); loadVisits(); };
+$("navNew").onclick=newVisit;
+$("navImport").onclick=()=>show("importView");
+$("backBtn").onclick=()=>{ show("registryView"); loadVisits(); };
+$("refreshBtn").onclick=loadVisits;
+$("searchBox").addEventListener("input",renderVisits);
+$("exportCsvBtn").onclick=exportCsv;
+$("saveBtn").onclick=saveVisit;
+$("printBtn").onclick=()=>{ document.querySelectorAll("#formFields details").forEach(d=>d.open=true); window.print(); };
+$("importFile").addEventListener("change",onImportFile);
+$("importSaveBtn").onclick=saveImport;
+document.addEventListener("input",e=>{
+  if(e.target.closest("#formFields")){
+    if(e.target.id==="f_1_0") autofill("school",e.target.value);
+    if(e.target.id==="f_2_0") autofill("specialist",e.target.value);
+    if(e.target.id.endsWith("_tpl")&&e.target.value){
+      const ta=$(e.target.id.replace("_tpl",""));
+      ta.value=(ta.value?ta.value+"\n":"")+e.target.value; e.target.value="";
+    }
+    recalc();
+  }
+});
+buildForm(); recalc();
+sb.auth.getSession().then(({data})=>{ if(data.session?.user) afterLogin(data.session.user); });
+</script>
+</body>
+</html>
