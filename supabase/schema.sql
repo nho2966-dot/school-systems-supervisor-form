@@ -10,7 +10,7 @@ create table if not exists public.profiles (
   email text not null unique,
   full_name text not null default '',
   role text not null default 'supervisor' check (role in ('admin', 'supervisor')),
-  is_active boolean not null default true,
+  is_active boolean not null default false, -- الحسابات الجديدة غير مفعّلة حتى يفعّلها المدير
   created_at timestamptz not null default now()
 );
 
@@ -114,7 +114,10 @@ create policy reference_admin_write on public.reference_records
 -- visits: المدير يرى الكل، والمشرف يرى زياراته فقط
 drop policy if exists visits_select on public.visits;
 create policy visits_select on public.visits
-  for select using (supervisor_id = auth.uid() or public.is_admin());
+  for select using (
+    public.is_admin()
+    or (supervisor_id = auth.uid() and public.is_active_user())
+  );
 
 -- الإنشاء باسم المستخدم نفسه فقط
 drop policy if exists visits_insert on public.visits;
@@ -125,16 +128,18 @@ create policy visits_insert on public.visits
 drop policy if exists visits_update on public.visits;
 create policy visits_update on public.visits
   for update
-  using (supervisor_id = auth.uid() and created_at > now() - interval '5 days')
-  with check (supervisor_id = auth.uid() and created_at > now() - interval '5 days');
+  using (supervisor_id = auth.uid() and public.is_active_user() and created_at > now() - interval '5 days')
+  with check (supervisor_id = auth.uid() and public.is_active_user() and created_at > now() - interval '5 days');
 
 -- الحذف: نفس قاعدة الخمسة أيام
 drop policy if exists visits_delete on public.visits;
 create policy visits_delete on public.visits
   for delete
-  using (supervisor_id = auth.uid() and created_at > now() - interval '5 days');
+  using (supervisor_id = auth.uid() and public.is_active_user() and created_at > now() - interval '5 days');
 
--- إنشاء ملف شخصي تلقائيًا عند تسجيل أي مستخدم جديد (دوره مشرف افتراضيًا)
+-- إنشاء ملف شخصي تلقائيًا عند تسجيل أي مستخدم جديد
+-- (دوره مشرف وغير مفعّل افتراضيًا، حتى يفعّله المدير من قسم إدارة المشرفين؛
+--  بذلك لا يستطيع من يسجّل بنفسه استخدام النظام)
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
@@ -142,8 +147,8 @@ security definer
 set search_path = public
 as $$
 begin
-  insert into public.profiles (id, email, full_name, role)
-  values (new.id, new.email, coalesce(new.raw_user_meta_data->>'full_name', ''), 'supervisor')
+  insert into public.profiles (id, email, full_name, role, is_active)
+  values (new.id, new.email, coalesce(new.raw_user_meta_data->>'full_name', ''), 'supervisor', false)
   on conflict (id) do nothing;
   return new;
 end;

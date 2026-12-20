@@ -70,6 +70,7 @@ table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{border-bottom:1
 <button type="button" id="navRegistry" class="secondary">🗂️ سجل الزيارات</button>
 <button type="button" id="navNew">➕ زيارة جديدة</button>
 <button type="button" id="navImport" class="secondary hidden">📥 استيراد البيانات الأساسية</button>
+<button type="button" id="navSupervisors" class="secondary hidden">👥 إدارة المشرفين</button>
 <button type="button" id="signOutBtn" class="ghost">تسجيل الخروج</button>
 </div>
 
@@ -85,6 +86,29 @@ table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{border-bottom:1
 <div style="overflow-x:auto"><table id="visitsTable" class="hidden">
 <thead><tr><th>المدرسة</th><th>الأخصائي</th><th>تاريخ الزيارة</th><th>النتيجة</th><th>تاريخ الحفظ</th><th>حالة التعديل</th><th class="no-print">إجراءات</th></tr></thead>
 <tbody id="visitsBody"></tbody>
+</table></div>
+</div>
+</div>
+
+<!-- إدارة المشرفين (للمدير فقط) -->
+<div id="supervisorsView" class="hidden">
+<div class="card">
+<h3>إدارة المشرفين</h3>
+<p class="muted">أضف مشرفًا يدويًا بالاسم والبريد وكلمة مرور مؤقتة تسلّمها له ليغيّرها لاحقًا. الحسابات الجديدة تبدأ «غير مفعّلة» في قاعدة البيانات حتى تفعّلها من هنا، فلا يستطيع من يسجّل بنفسه استخدام النظام. إذا كان تأكيد البريد مفعّلًا في Supabase فقد يحتاج المشرف تأكيد بريده من رسالة تصله، أو أكّد حسابه أنت من لوحة Supabase (Authentication ← Users).</p>
+<form id="addSupervisorForm">
+<div class="row" style="border-top:none;padding-inline:0"><label for="supName">الاسم الكامل</label><input id="supName" type="text" required autocomplete="off"></div>
+<div class="row" style="padding-inline:0"><label for="supEmail">البريد الإلكتروني</label><input id="supEmail" type="email" required autocomplete="off" dir="ltr"></div>
+<div class="row" style="padding-inline:0"><label for="supPassword">كلمة مرور مؤقتة (6 أحرف على الأقل)</label><input id="supPassword" type="text" required minlength="6" autocomplete="off" dir="ltr"></div>
+<div class="actions" style="justify-content:flex-start"><button type="submit" id="addSupervisorBtn">➕ إضافة المشرف وتفعيله</button></div>
+<p id="supervisorStatus" class="muted"></p>
+</form>
+</div>
+<div class="card">
+<div class="toolbar"><b>الحسابات المسجلة</b><span style="flex:1"></span><button type="button" id="refreshSupervisorsBtn" class="ghost">تحديث</button></div>
+<p id="supervisorsListStatus" class="muted">جارٍ التحميل...</p>
+<div style="overflow-x:auto"><table id="supervisorsTable" class="hidden">
+<thead><tr><th>الاسم</th><th>البريد</th><th>الدور</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+<tbody id="supervisorsBody"></tbody>
 </table></div>
 </div>
 </div>
@@ -174,7 +198,7 @@ let readOnly = false, importRows = [];
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function show(view){ ["registryView","importView","formView"].forEach(v=>$(v).classList.toggle("hidden", v!==view)); }
+function show(view){ ["registryView","importView","formView","supervisorsView"].forEach(v=>$(v).classList.toggle("hidden", v!==view)); }
 function fmtDateTime(iso){ return iso ? new Date(iso).toLocaleString("ar-OM",{dateStyle:"medium",timeStyle:"short"}) : "—"; }
 function deadlineInfo(v){
   const created = new Date(v.created_at).getTime();
@@ -506,6 +530,109 @@ async function saveImport(){
   await loadReference();
 }
 
+
+/* ---------- إدارة المشرفين (للمدير فقط) ---------- */
+let supervisors=[];
+async function loadSupervisors(){
+  if(currentProfile?.role!=="admin") return;
+  $("supervisorsListStatus").textContent="جارٍ التحميل...";
+  const {data,error}=await sb.from("profiles").select("*").order("created_at",{ascending:true});
+  if(error){ $("supervisorsListStatus").textContent="تعذّر تحميل الحسابات: "+error.message; return; }
+  supervisors=data||[];
+  $("supervisorsListStatus").textContent=supervisors.length?("عدد الحسابات: "+supervisors.length):"لا توجد حسابات بعد.";
+  $("supervisorsTable").classList.toggle("hidden",!supervisors.length);
+  $("supervisorsBody").innerHTML=supervisors.map(pr=>{
+    const self=pr.id===currentUser.id;
+    const roleTxt=pr.role==="admin"?"مدير":"مشرف";
+    const stateTxt=pr.is_active?"✅ نشط":"⛔ موقوف/غير مفعّل";
+    const toggleBtn=self?"":`<button type="button" class="ghost" data-act="toggle" data-id="${pr.id}">${pr.is_active?"إيقاف":"تفعيل"}</button>`;
+    const roleBtn=self?"":`<button type="button" class="ghost" data-act="role" data-id="${pr.id}">${pr.role==="admin"?"تخفيض لمشرف":"ترقية لمدير"}</button>`;
+    return `<tr><td>${esc(pr.full_name||"—")}${self?" (أنت)":""}</td><td dir="ltr" style="text-align:left">${esc(pr.email)}</td><td>${roleTxt}</td><td>${stateTxt}</td><td><div style="display:flex;gap:6px;flex-wrap:wrap">${toggleBtn}${roleBtn}</div></td></tr>`;
+  }).join("");
+  $("supervisorsBody").querySelectorAll("button[data-act]").forEach(btn=>{
+    btn.onclick=()=>supervisorAction(btn.dataset.act,btn.dataset.id);
+  });
+}
+async function supervisorAction(act,id){
+  const pr=supervisors.find(x=>x.id===id); if(!pr) return;
+  if(id===currentUser.id){ alert("لا يمكنك إيقاف حسابك أو تغيير دورك بنفسك."); return; }
+  let patch,msg;
+  if(act==="toggle"){
+    patch={is_active:!pr.is_active};
+    msg=pr.is_active?("إيقاف حساب "+pr.email+"؟ لن يستطيع رؤية الزيارات أو حفظها."):("تفعيل حساب "+pr.email+"؟");
+  }else{
+    const newRole=pr.role==="admin"?"supervisor":"admin";
+    patch={role:newRole};
+    msg=(newRole==="admin"?"ترقية ":"تخفيض ")+pr.email+(newRole==="admin"?" إلى مدير يرى كل الزيارات؟":" إلى مشرف يرى زياراته فقط؟");
+  }
+  if(!confirm(msg)) return;
+  const {error}=await sb.from("profiles").update(patch).eq("id",id);
+  if(error){ alert("تعذّر التنفيذ: "+error.message); return; }
+  await loadSupervisors();
+}
+function signupErrorText(error){
+  const m=String(error?.message||error||"");
+  if(/signups? not allowed|signup.*disabled|not allowed/i.test(m))
+    return "التسجيل العام مغلق في Supabase. فعّل «Allow new users to sign up» من Authentication ← Providers ← Email ثم حاول مجددًا (الحسابات الجديدة تبقى غير مفعّلة حتى تفعّلها أنت من هنا).";
+  if(/already registered|already exists|user already/i.test(m))
+    return "هذا البريد مسجل من قبل. ابحث عنه في قائمة الحسابات أسفل وفعّله من هناك.";
+  if(/password/i.test(m))
+    return "كلمة المرور ضعيفة أو قصيرة. اختر كلمة مرور مؤقتة أطول (6 أحرف على الأقل، ويفضل أرقام وحروف).";
+  if(/invalid.*email|email.*invalid/i.test(m))
+    return "صيغة البريد الإلكتروني غير صحيحة، تأكد منها.";
+  return "تعذّرت الإضافة: "+m;
+}
+async function activateProfileByEmail(email,fullName){
+  for(let i=0;i<5;i++){
+    const {data,error}=await sb.from("profiles")
+      .update({full_name:fullName,role:"supervisor",is_active:true})
+      .eq("email",email).select();
+    if(!error && data && data.length) return true;
+    await new Promise(r=>setTimeout(r,600));
+  }
+  return false;
+}
+async function addSupervisor(e){
+  e.preventDefault();
+  if(currentProfile?.role!=="admin") return;
+  const fullName=$("supName").value.trim();
+  const email=$("supEmail").value.trim().toLowerCase();
+  const password=$("supPassword").value;
+  const status=$("supervisorStatus");
+  $("addSupervisorBtn").disabled=true;
+  status.textContent="جارٍ إنشاء حساب المشرف...";
+  // عميل ثانوي منفصل حتى لا تُستبدل جلسة المدير بجلسة المشرف الجديد
+  const sb2=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{
+    auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}
+  });
+  try{
+    const {data,error}=await sb2.auth.signUp({
+      email,password,
+      options:{data:{full_name:fullName},emailRedirectTo:location.origin+location.pathname}
+    });
+    if(error){ status.textContent=signupErrorText(error); return; }
+    const alreadyRegistered = data?.user && Array.isArray(data.user.identities) && data.user.identities.length===0;
+    const activated=await activateProfileByEmail(email,fullName);
+    if(alreadyRegistered){
+      status.textContent=activated
+        ? "هذا البريد كان مسجلًا من قبل، فعّلت حسابه وحدّثت اسمه كمشرف ✓ سلّمه كلمة مروره السابقة، أو أعد تعيينها له من لوحة Supabase."
+        : "هذا البريد مسجل من قبل ولم أجد ملفه في القائمة. تحقق من قائمة الحسابات أسفل أو من لوحة Supabase.";
+    }else if(activated){
+      status.textContent="تمت إضافة المشرف "+fullName+" وتفعيله ✓ سلّمه بريده وكلمة المرور المؤقتة."
+        + (data?.session?"":" قد يصله بريد تأكيد؛ إن لم يستطع الدخول أكّد حسابه من لوحة Supabase (Authentication ← Users) أو أوقف «Confirm email».");
+      e.target.reset();
+    }else{
+      status.textContent="أُنشئ الحساب لكن تعذّر تفعيل ملفه تلقائيًا. حدّث قائمة الحسابات أسفل وفعّله يدويًا بزر «تفعيل».";
+    }
+    await loadSupervisors();
+  }catch(err){
+    status.textContent=signupErrorText(err);
+  }finally{
+    try{ await sb2.auth.signOut({scope:"local"}); }catch(_){}
+    $("addSupervisorBtn").disabled=false;
+  }
+}
+
 /* ---------- الدخول والتهيئة ---------- */
 async function afterLogin(user){
   currentUser=user;
@@ -514,6 +641,8 @@ async function afterLogin(user){
   const isAdmin=profile?.role==="admin";
   $("userInfo").textContent=(profile?.full_name||user.email)+" — "+(isAdmin?"مدير (يرى كل الزيارات)":"مشرف (يرى زياراته فقط)");
   $("navImport").classList.toggle("hidden",!isAdmin);
+  $("navSupervisors").classList.toggle("hidden",!isAdmin);
+  if(profile && !profile.is_active) $("userInfo").textContent+=" — ⚠️ حسابك غير مفعّل بعد، تواصل مع مدير النظام";
   $("loginView").classList.add("hidden"); $("appView").classList.remove("hidden");
   show("registryView");
   await Promise.all([loadVisits(),loadReference()]);
@@ -534,6 +663,9 @@ $("signOutBtn").onclick=async()=>{ await sb.auth.signOut(); afterLogout(); };
 $("navRegistry").onclick=()=>{ show("registryView"); loadVisits(); };
 $("navNew").onclick=newVisit;
 $("navImport").onclick=()=>show("importView");
+$("navSupervisors").onclick=()=>{ show("supervisorsView"); loadSupervisors(); };
+$("refreshSupervisorsBtn").onclick=loadSupervisors;
+$("addSupervisorForm").addEventListener("submit",addSupervisor);
 $("backBtn").onclick=()=>{ show("registryView"); loadVisits(); };
 $("refreshBtn").onclick=loadVisits;
 $("searchBox").addEventListener("input",renderVisits);
