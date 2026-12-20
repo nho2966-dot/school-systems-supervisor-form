@@ -376,3 +376,38 @@ create policy evidence_delete on storage.objects for delete using (
 
 -- بعد إنشاء حساب المدير، رقِّه مرة واحدة (مع بريده الفعلي):
 -- update public.profiles set role = 'admin', is_active = true where email = 'ADMIN_EMAIL_HERE';
+
+-- ========== 7) بيانات الدخول: هاتف واتساب وإلزام تغيير كلمة المرور المؤقتة ==========
+alter table public.profiles add column if not exists phone text;
+alter table public.profiles add column if not exists must_change_password boolean not null default false;
+
+-- المستخدم يحدّث ملفه لغرض إلغاء must_change_password بعد تغيير كلمة مروره،
+-- والحارس يمنع غير المدير من تغيير أي حقل آخر في ملفه أو ملف غيره.
+drop policy if exists profiles_self_update on public.profiles;
+create policy profiles_self_update on public.profiles for update
+  using (id = auth.uid()) with check (id = auth.uid());
+
+create or replace function public.guard_profile_update() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and not public.is_admin() then
+    if auth.uid() <> old.id then
+      raise exception 'لا يمكنك تعديل ملف مستخدم آخر';
+    end if;
+    new.id := old.id;
+    new.email := old.email;
+    new.full_name := old.full_name;
+    new.role := old.role;
+    new.is_active := old.is_active;
+    new.created_at := old.created_at;
+    new.phone := old.phone;
+    new.team_lead_id := old.team_lead_id;
+    new.monthly_target := old.monthly_target;
+  end if;
+  return new;
+end; $$;
+
+drop trigger if exists profiles_guard_update on public.profiles;
+create trigger profiles_guard_update
+  before update on public.profiles
+  for each row execute function public.guard_profile_update();

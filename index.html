@@ -58,6 +58,7 @@ html[data-theme="light"]{color-scheme:light}
 .recRow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;border-top:1px solid var(--border)}
 .recRow input,.recRow select{flex:1 1 150px;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--input);color:var(--text);font-family:inherit}
 canvas.sig{width:100%;max-width:420px;height:130px;border:1px dashed var(--border);border-radius:8px;background:#fff;touch-action:none}
+.modalOverlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:120;display:flex;align-items:center;justify-content:center;padding:14px}.modalBox{background:var(--card);color:var(--text);border-radius:12px;padding:20px;max-width:560px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.35)}.modalBox textarea{width:100%;min-height:190px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--input);color:var(--text);font-family:inherit;line-height:1.7}.modalBox input{width:100%;padding:10px;margin:6px 0 12px;border:1px solid var(--border);border-radius:8px;background:var(--input);color:var(--text);font-family:inherit}
 @media(max-width:700px){header h1{font-size:1.05rem}.toolbar button{flex:1 1 42%}table{font-size:.78rem}}
 @media print{.no-print{display:none!important}body{background:#fff;color:#000}details{break-inside:avoid;border-color:#999}summary{background:#ddd;color:#000}header{background:#fff;color:#000}header p{color:#333}#scoreBar{background:#eee;color:#000;position:static;box-shadow:none}}
 </style>
@@ -79,6 +80,8 @@ canvas.sig{width:100%;max-width:420px;height:130px;border:1px dashed var(--borde
 <label for="loginPassword">كلمة المرور</label>
 <input id="loginPassword" type="password" required autocomplete="current-password" dir="ltr">
 <button type="submit" id="loginBtn">دخول</button>
+<p style="text-align:center;margin:12px 0 0"><a href="#" id="forgotLink">نسيت كلمة المرور؟</a></p>
+<p id="forgotStatus" class="muted" style="text-align:center"></p>
 <p id="loginError" class="error"></p>
 </form>
 </section>
@@ -159,6 +162,7 @@ canvas.sig{width:100%;max-width:420px;height:130px;border:1px dashed var(--borde
 <form id="addSupervisorForm">
 <div class="row" style="border-top:none;padding-inline:0"><label for="supName">الاسم الكامل</label><input id="supName" type="text" required autocomplete="off"></div>
 <div class="row" style="padding-inline:0"><label for="supEmail">البريد الإلكتروني</label><input id="supEmail" type="email" required autocomplete="off" dir="ltr"></div>
+<div class="row" style="padding-inline:0"><label for="supPhone">رقم هاتف المشرف (واتساب) — اختياري، بصيغة دولية</label><input id="supPhone" type="tel" autocomplete="off" dir="ltr" placeholder="9689xxxxxxx"></div>
 <div class="row" style="padding-inline:0"><label for="supPassword">كلمة مرور مؤقتة (6 أحرف على الأقل)</label><input id="supPassword" type="text" required minlength="6" autocomplete="off" dir="ltr"></div>
 <div class="actions" style="justify-content:flex-start"><button type="submit" id="addSupervisorBtn">➕ إضافة المشرف وتفعيله</button></div>
 <p id="supervisorStatus" class="muted"></p>
@@ -168,7 +172,7 @@ canvas.sig{width:100%;max-width:420px;height:130px;border:1px dashed var(--borde
 <div class="toolbar"><b>الحسابات المسجلة</b><span style="flex:1"></span><button type="button" id="refreshSupervisorsBtn" class="ghost">تحديث</button></div>
 <p id="supervisorsListStatus" class="muted">جارٍ التحميل...</p>
 <div style="overflow-x:auto"><table id="supervisorsTable" class="hidden">
-<thead><tr><th>الاسم</th><th>البريد</th><th>الدور</th><th>الحالة</th><th>المشرف الأول</th><th>هدف شهري</th><th>مدارس مسندة</th><th>إجراءات</th></tr></thead>
+<thead><tr><th>الاسم</th><th>البريد</th><th>الهاتف (واتساب)</th><th>الدور</th><th>الحالة</th><th>المشرف الأول</th><th>هدف شهري</th><th>مدارس مسندة</th><th>إجراءات</th></tr></thead>
 <tbody id="supervisorsBody"></tbody>
 </table></div>
 </div>
@@ -216,6 +220,33 @@ canvas.sig{width:100%;max-width:420px;height:130px;border:1px dashed var(--borde
 <p id="saveStatus" class="muted" style="text-align:center"></p>
 </div>
 </section>
+<!-- نافذة بيانات دخول المشرف -->
+<div id="credModal" class="modalOverlay hidden"><div class="modalBox">
+<h3 id="credTitle">بيانات دخول المشرف</h3>
+<p class="muted" id="credNote"></p>
+<textarea id="credText" readonly></textarea>
+<div class="actions">
+<button type="button" id="credCopyBtn">📋 نسخ الرسالة</button>
+<button type="button" id="credMailBtn" class="secondary">📧 إرسال بالإيميل</button>
+<button type="button" id="credWaBtn" class="secondary">💬 إرسال واتساب</button>
+<button type="button" id="credResetBtn" class="ghost hidden">🔑 إرسال رابط استعادة كلمة المرور</button>
+<button type="button" id="credCloseBtn" class="ghost">إغلاق</button>
+</div>
+<p id="credStatus" class="muted" style="text-align:center"></p>
+</div></div>
+<!-- تعيين/تغيير كلمة المرور -->
+<div id="pwModal" class="modalOverlay hidden"><div class="modalBox">
+<h3 id="pwTitle">تعيين كلمة مرور جديدة</h3>
+<p class="muted" id="pwNote"></p>
+<form id="pwForm">
+<label for="pwNew">كلمة المرور الجديدة (6 أحرف على الأقل)</label>
+<input id="pwNew" type="password" required minlength="6" autocomplete="new-password" dir="ltr">
+<label for="pwConfirm">تأكيد كلمة المرور</label>
+<input id="pwConfirm" type="password" required minlength="6" autocomplete="new-password" dir="ltr">
+<button type="submit" id="pwBtn" style="width:100%">حفظ كلمة المرور</button>
+<p id="pwStatus" class="error" style="text-align:center"></p>
+</form>
+</div></div>
 </main>
 <footer>بيانات الزيارات محفوظة في قاعدة بيانات Supabase الخاصة بمدير النظام، والصلاحيات مفروضة في قاعدة البيانات نفسها.</footer>
 
@@ -672,11 +703,15 @@ function signupErrorText(error){
     return "صيغة البريد الإلكتروني غير صحيحة، تأكد منها.";
   return "تعذّرت الإضافة: "+m;
 }
-async function activateProfileByEmail(email,fullName){
+async function activateProfileByEmail(email,fullName,phone){
   for(let i=0;i<5;i++){
-    const {data,error}=await sb.from("profiles")
+    let res=await sb.from("profiles")
+      .update({full_name:fullName,role:"supervisor",is_active:true,phone:phone||null,must_change_password:true})
+      .eq("email",email).select();
+    if(res.error) res=await sb.from("profiles") // قبل تشغيل step11: بدون phone/must_change_password
       .update({full_name:fullName,role:"supervisor",is_active:true})
       .eq("email",email).select();
+    const {data,error}=res;
     if(!error && data && data.length) return true;
     await new Promise(r=>setTimeout(r,600));
   }
@@ -688,6 +723,7 @@ async function addSupervisor(e){
   const fullName=$("supName").value.trim();
   const email=$("supEmail").value.trim().toLowerCase();
   const password=$("supPassword").value;
+  const phone=$("supPhone")?.value.trim()||"";
   const status=$("supervisorStatus");
   $("addSupervisorBtn").disabled=true;
   status.textContent="جارٍ إنشاء حساب المشرف...";
@@ -702,14 +738,15 @@ async function addSupervisor(e){
     });
     if(error){ status.textContent=signupErrorText(error); return; }
     const alreadyRegistered = data?.user && Array.isArray(data.user.identities) && data.user.identities.length===0;
-    const activated=await activateProfileByEmail(email,fullName);
+    const activated=await activateProfileByEmail(email,fullName,phone);
     if(alreadyRegistered){
       status.textContent=activated
         ? "هذا البريد كان مسجلًا من قبل، فعّلت حسابه وحدّثت اسمه كمشرف ✓ سلّمه كلمة مروره السابقة، أو أعد تعيينها له من لوحة Supabase."
         : "هذا البريد مسجل من قبل ولم أجد ملفه في القائمة. تحقق من قائمة الحسابات أسفل أو من لوحة Supabase.";
     }else if(activated){
-      status.textContent="تمت إضافة المشرف "+fullName+" وتفعيله ✓ سلّمه بريده وكلمة المرور المؤقتة."
+      status.textContent="تمت إضافة المشرف "+fullName+" وتفعيله ✓ أرسل له بيانات الدخول من النافذة."
         + (data?.session?"":" قد يصله بريد تأكيد؛ إن لم يستطع الدخول أكّد حسابه من لوحة Supabase (Authentication ← Users) أو أوقف «Confirm email».");
+      showCredentials({name:fullName,email,phone,password});
       e.target.reset();
     }else{
       status.textContent="أُنشئ الحساب لكن تعذّر تفعيل ملفه تلقائيًا. حدّث قائمة الحسابات أسفل وفعّله يدويًا بزر «تفعيل».";
@@ -1241,6 +1278,7 @@ async function loadSupervisors(){
   $("supervisorsBody").innerHTML=supervisors.map(pr=>{
     const self=pr.id===currentUser.id;
     return `<tr><td>${esc(pr.full_name||"—")}${self?" (أنت)":""}</td><td dir="ltr" style="text-align:left">${esc(pr.email)}</td>
+     <td><input id="phone_${pr.id}" type="tel" dir="ltr" style="min-width:120px" value="${esc(pr.phone||"")}" placeholder="9689xxxxxxx"></td>
      <td><select id="role_${pr.id}" ${self?"disabled":""}>${["supervisor","senior","admin"].map(r=>`<option value="${r}" ${pr.role===r?"selected":""}>${roleName(r)}</option>`).join("")}</select></td>
      <td>${pr.is_active?"✅ نشط":"⛔ موقوف/غير مفعّل"}</td>
      <td><select id="lead_${pr.id}" ${self?"disabled":""}><option value="">— بلا مشرف أول —</option>
@@ -1250,6 +1288,7 @@ async function loadSupervisors(){
      <td><div style="display:flex;gap:5px;flex-wrap:wrap">
        <button type="button" class="secondary" onclick="saveSupervisorRow('${pr.id}')">حفظ</button>
        ${self?"":`<button type="button" class="ghost" onclick="toggleSupervisor('${pr.id}')">${pr.is_active?"إيقاف":"تفعيل"}</button>`}
+       <button type="button" class="ghost" onclick="sendCredentials('${pr.id}')">📨 بيانات الدخول / استعادة كلمة المرور</button>
      </div></td></tr>`;
   }).join("");
   await loadUnlockRequests();
@@ -1258,8 +1297,12 @@ async function saveSupervisorRow(id){
   const pr=supervisors.find(x=>x.id===id); if(!pr) return;
   if(id===currentUser.id&&$("role_"+id).value!=="admin"){ toast("لا يمكنك تخفيض دورك بنفسك.",true); return; }
   const patch={role:$("role_"+id).value,team_lead_id:$("lead_"+id).value||null,
-    monthly_target:$("target_"+id).value?parseInt($("target_"+id).value,10):null};
+    monthly_target:$("target_"+id).value?parseInt($("target_"+id).value,10):null,
+    phone:($("phone_"+id)?.value.trim()||null)};
   let {error}=await sb.from("profiles").update(patch).eq("id",id);
+  if(error&&/phone|column/i.test(error.message)){ delete patch.phone;
+    ({error}=await sb.from("profiles").update(patch).eq("id",id));
+    if(!error) toast("حُفظت البيانات، لكن رقم الهاتف يحتاج تشغيل step11-credentials.sql في Supabase.",true); }
   if(error){ toast("تعذّر الحفظ: "+error.message+" (تأكد من تشغيل ملف SQL الشامل)",true); return; }
   const names=$("schools_"+id).value.split(/[،,]/).map(s=>s.trim()).filter(Boolean);
   try{
@@ -1304,7 +1347,7 @@ async function loadActivity(){ const body=$("activityBody"); if(!body) return;
   const names={visit_create:"إنشاء زيارة",visit_update:"تعديل زيارة",visit_delete:"حذف زيارة",visit_approve:"اعتماد زيارة",
    supervisor_add:"إضافة مشرف",supervisor_enable:"تفعيل مشرف",supervisor_disable:"إيقاف مشرف",supervisor_update:"تحديث مشرف",
    import:"استيراد بيانات",email_visit:"إرسال إيميل",unlock_request:"طلب فتح",unlock_decide:"قرار فتح",
-   export_excel:"تصدير Excel",backup_json:"نسخة احتياطية",reference_update:"تعديل سجل أساسي",reference_delete:"حذف سجل أساسي"};
+   credentials_sent:"إرسال بيانات دخول",password_reset_sent:"إرسال رابط استعادة",password_changed:"تغيير كلمة المرور",export_excel:"تصدير Excel",backup_json:"نسخة احتياطية",reference_update:"تعديل سجل أساسي",reference_delete:"حذف سجل أساسي"};
   $("activityStatus").textContent="آخر "+(data||[]).length+" نشاطًا";
   body.innerHTML=(data||[]).map(a=>{ const p=profilesAll.find(x=>x.id===a.user_id);
     return `<tr><td>${fmtDateTime(a.created_at)}</td><td>${esc(p?.full_name||p?.email||"")}</td><td>${esc(names[a.action]||a.action)}</td><td>${esc(JSON.stringify(a.details||{}))}</td></tr>`; }).join("");
@@ -1321,6 +1364,7 @@ async function afterLogin(user){
   $("backupBtn").classList.toggle("hidden",!isAdmin);
   $("loginView").classList.add("hidden"); $("appView").classList.remove("hidden");
   show("dashboardView");
+  if(profile?.must_change_password) showPasswordModal(false);
   await Promise.all([loadVisits(),loadReference()]);
   if(isAdmin){ try{ const {data}=await sb.from("unlock_requests").select("*").eq("status","pending"); unlockRequests=data||[]; }catch(_){} renderDashboard(); }
 }
@@ -1358,7 +1402,98 @@ applyTheme(localStorage.getItem("theme")||(matchMedia("(prefers-color-scheme: da
 $("themeBtn").onclick=()=>applyTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(()=>{});
 buildForm(); renderRecs([]); initSig("sigCanvas1","sig1"); initSig("sigCanvas2","sig2"); drawSigImages(); recalc();
-sb.auth.getSession().then(({data})=>{ if(data.session?.user) afterLogin(data.session.user); });
+/* ---- بيانات الدخول واستعادة كلمة المرور ---- */
+const APP_URL="https://nho2966-dot.github.io/school-systems-supervisor-form/";
+let credCtx=null, recoveryMode=/type=recovery/.test(location.hash);
+function normalizePhone(ph){ let d=String(ph||"").replace(/\D/g,"");
+  if(d.startsWith("00")) d=d.slice(2);
+  if(d.length===8) d="968"+d; // رقم عُماني بدون مفتاح الدولة
+  return d; }
+function credentialsMessage(c){
+  if(c.password) return "السلام عليكم "+(c.name||"")+"\n\nتم إنشاء حسابك في نظام استمارة زيارة أخصائي الأنظمة المدرسية.\n\nرابط الاستمارة: "+APP_URL+"\nاسم المستخدم (البريد): "+c.email+"\nكلمة المرور المؤقتة: "+c.password+"\n\nعند أول دخول سيطلب منك النظام تغيير كلمة المرور، فاختر كلمة مرور خاصة بك ولا تشاركها مع أحد.";
+  return "السلام عليكم "+(c.name||"")+"\n\nلاستعادة كلمة مرورك في نظام استمارة زيارة أخصائي الأنظمة المدرسية:\n\nرابط الاستمارة: "+APP_URL+"\nاسم المستخدم (البريد): "+c.email+"\n\nأرسلنا رابط استعادة كلمة المرور إلى بريدك الإلكتروني، افتحه وعيّن كلمة مرور جديدة ثم سجّل دخولك. إذا لم يصلك الرابط تحقق من مجلد الرسائل غير المرغوبة أو تواصل مع مدير النظام.";
+}
+function showCredentials(c){
+  credCtx=c;
+  $("credTitle").textContent=c.password?"بيانات دخول المشرف":"إرسال بيانات الدخول / استعادة كلمة المرور";
+  $("credNote").textContent=c.password
+    ?"أرسل هذه الرسالة للمشرف. كلمة المرور المؤقتة لا تُحفظ في النظام، وتظهر هنا مرة واحدة فقط."
+    :"تعيين كلمة مرور جديدة مباشرة من المدير غير ممكن من الواجهة بدون مفتاح سري، والبديل الآمن: إرسال رابط الاستعادة الرسمي إلى بريد المشرف فيعيّن كلمة مروره بنفسه. اضغط «إرسال رابط استعادة كلمة المرور» أولًا، ثم أرسل الرسالة الجاهزة واتساب أو إيميل.";
+  $("credText").value=credentialsMessage(c);
+  $("credResetBtn").classList.toggle("hidden",!!c.password);
+  $("credStatus").textContent="";
+  $("credModal").classList.remove("hidden");
+}
+function closeCredentials(){ $("credModal").classList.add("hidden"); credCtx=null; }
+$("credCloseBtn").onclick=closeCredentials;
+$("credCopyBtn").onclick=async()=>{ if(!credCtx) return;
+  try{ await navigator.clipboard.writeText($("credText").value); $("credStatus").textContent="نُسخت الرسالة ✓"; }
+  catch(_){ $("credText").select(); document.execCommand("copy"); $("credStatus").textContent="نُسخت الرسالة ✓"; }
+  logActivity("credentials_sent",{email:credCtx.email,channel:"copy"}); };
+$("credMailBtn").onclick=()=>{ if(!credCtx) return;
+  location.href="mailto:"+encodeURIComponent(credCtx.email)+"?subject="+encodeURIComponent("بيانات دخول نظام استمارة زيارة أخصائي الأنظمة المدرسية")+"&body="+encodeURIComponent($("credText").value);
+  logActivity("credentials_sent",{email:credCtx.email,channel:"email"}); };
+$("credWaBtn").onclick=()=>{ if(!credCtx) return;
+  const d=normalizePhone(credCtx.phone||$("phone_"+(credCtx.id||""))?.value);
+  const url=d?("https://wa.me/"+d+"?text="+encodeURIComponent($("credText").value))
+             :("https://api.whatsapp.com/send?text="+encodeURIComponent($("credText").value));
+  window.open(url,"_blank");
+  logActivity("credentials_sent",{email:credCtx.email,channel:"whatsapp"}); };
+async function sendResetLink(email){
+  const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:APP_URL});
+  if(error) throw error;
+  logActivity("password_reset_sent",{email});
+}
+$("credResetBtn").onclick=async()=>{ if(!credCtx) return;
+  $("credResetBtn").disabled=true; $("credStatus").textContent="جارٍ إرسال رابط الاستعادة إلى بريد المشرف...";
+  try{ await sendResetLink(credCtx.email);
+    $("credStatus").textContent="أُرسل رابط الاستعادة إلى "+credCtx.email+" ✓ الآن أرسل الرسالة الجاهزة واتساب أو إيميل.";
+  }catch(err){ $("credStatus").textContent="تعذّر إرسال رابط الاستعادة: "+err.message+" (تأكد من ضبط Site URL وRedirect URLs في Supabase)"; }
+  $("credResetBtn").disabled=false; };
+function sendCredentials(id){ const pr=supervisors.find(x=>x.id===id); if(!pr) return;
+  showCredentials({id:pr.id,name:pr.full_name||"",email:pr.email,phone:pr.phone||$("phone_"+id)?.value.trim()||""}); }
+$("forgotLink").onclick=async e=>{ e.preventDefault();
+  const email=($("loginEmail").value.trim()||prompt("اكتب بريدك الإلكتروني المسجل:")||"").trim().toLowerCase();
+  if(!email) return;
+  $("forgotStatus").textContent="جارٍ إرسال رابط الاستعادة...";
+  try{ const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:APP_URL});
+    if(error) throw error;
+    $("forgotStatus").textContent="إذا كان البريد مسجلًا فسيصلك رابط استعادة كلمة المرور. تحقق من بريدك ومن مجلد الرسائل غير المرغوبة.";
+  }catch(err){ $("forgotStatus").textContent="تعذّر إرسال رابط الاستعادة: "+err.message; } };
+/* تعيين كلمة مرور جديدة: رابط الاستعادة أو أول دخول */
+function showPasswordModal(isRecovery){
+  $("pwTitle").textContent=isRecovery?"تعيين كلمة مرور جديدة":"غيّر كلمة المرور المؤقتة";
+  $("pwNote").textContent=isRecovery
+    ?"وصلت عبر رابط استعادة كلمة المرور. عيّن كلمة مرور جديدة ثم سجّل دخولك بها."
+    :"دخلت بكلمة مرور مؤقتة سلّمها لك مدير النظام. عيّن كلمة مرور خاصة بك الآن.";
+  $("pwStatus").textContent=""; $("pwForm").reset();
+  $("pwModal").classList.remove("hidden");
+}
+$("pwForm").addEventListener("submit",async e=>{ e.preventDefault();
+  const a=$("pwNew").value,b=$("pwConfirm").value;
+  if(a!==b){ $("pwStatus").textContent="كلمتا المرور غير متطابقتين."; return; }
+  $("pwBtn").disabled=true; $("pwStatus").textContent="";
+  const {data,error}=await sb.auth.updateUser({password:a});
+  $("pwBtn").disabled=false;
+  if(error){ $("pwStatus").textContent="تعذّر حفظ كلمة المرور: "+error.message; return; }
+  const user=data?.user||currentUser;
+  if(user){ try{ await sb.from("profiles").update({must_change_password:false}).eq("id",user.id); }catch(_){}
+    if(currentProfile) currentProfile.must_change_password=false; }
+  logActivity("password_changed",{});
+  $("pwModal").classList.add("hidden");
+  toast("حُفظت كلمة المرور الجديدة ✓");
+  if(recoveryMode){ recoveryMode=false;
+    try{ history.replaceState(null,"",location.pathname); }catch(_){}
+    if(user&&!currentUser) await afterLogin(user); }
+});
+sb.auth.onAuthStateChange((event,session)=>{
+  if(event==="PASSWORD_RECOVERY"){ recoveryMode=true;
+    $("loginView").classList.add("hidden");
+    showPasswordModal(true); }
+});
+sb.auth.getSession().then(({data})=>{
+  if(recoveryMode){ $("loginView").classList.add("hidden"); showPasswordModal(true); return; }
+  if(data.session?.user) afterLogin(data.session.user); });
 </script>
 </body>
 </html>
