@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>استمارة زيارة أخصائي الأنظمة المدرسية</title>
+<meta name="theme-color" content="#1F4E78">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
 :root{--navy:#1F4E78;--blue:#2E75B6;--accent:#BF8F00;--bg:#eef1f5;--card:#fff;--text:#1a1f27;--muted:#5b6472;--border:#d8dee6;--input:#fff;--warnbg:#fff3cd;--warntext:#7a5c00;--warnborder:#ffe08a;--danger:#b3261e;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#13161a;--card:#1c2026;--text:#e8eaed;--muted:#9aa4b2;--border:#343b43;--input:#20252c;--warnbg:#3a2f12;--warntext:#ffd666;--warnborder:#5c4a1a;color-scheme:dark}}
@@ -38,6 +41,24 @@ table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{border-bottom:1
 .sigRow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;border-top:1px solid var(--border)}
 .sigRow label{flex:1 1 100%;font-weight:600;font-size:.88rem}
 .sigRow input{flex:1 1 200px;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--input);color:var(--text);font-family:inherit}
+html[data-theme="dark"]{--bg:#13161a;--card:#1c2026;--text:#e8eaed;--muted:#9aa4b2;--border:#343b43;--input:#20252c;--warnbg:#3a2f12;--warntext:#ffd666;--warnborder:#5c4a1a;color-scheme:dark}
+html[data-theme="light"]{color-scheme:light}
+.statGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px;text-align:center}
+.stat b{display:block;font-size:1.7rem;color:var(--blue)}.stat span{color:var(--muted);font-size:.82rem}
+.twoCol{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:700px){.twoCol{grid-template-columns:1fr}}
+.barRow{display:flex;align-items:center;gap:8px;margin:7px 0;font-size:.85rem}.barRow span{flex:0 0 38%}
+.barTrack{flex:1;background:var(--border);border-radius:6px;height:14px;overflow:hidden}
+.barFill{height:100%;background:linear-gradient(90deg,var(--blue),var(--accent));border-radius:6px}
+.chip{display:inline-block;background:var(--bg);border:1px solid var(--border);border-radius:999px;padding:2px 10px;margin:2px;font-size:.78rem}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.filters select,.filters input{padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--input);color:var(--text);font-family:inherit;font-size:.85rem}
+.toast{position:fixed;bottom:22px;inset-inline:0;margin:auto;width:fit-content;max-width:92vw;background:var(--navy);color:#fff;padding:12px 20px;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.3);opacity:0;transform:translateY(12px);transition:.3s;z-index:99;font-size:.9rem;text-align:center}
+.toast.show{opacity:1;transform:none}.toast.err{background:var(--danger)}
+.recRow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;border-top:1px solid var(--border)}
+.recRow input,.recRow select{flex:1 1 150px;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--input);color:var(--text);font-family:inherit}
+canvas.sig{width:100%;max-width:420px;height:130px;border:1px dashed var(--border);border-radius:8px;background:#fff;touch-action:none}
+@media(max-width:700px){header h1{font-size:1.05rem}.toolbar button{flex:1 1 42%}table{font-size:.78rem}}
 @media print{.no-print{display:none!important}body{background:#fff;color:#000}details{break-inside:avoid;border-color:#999}summary{background:#ddd;color:#000}header{background:#fff;color:#000}header p{color:#333}#scoreBar{background:#eee;color:#000;position:static;box-shadow:none}}
 </style>
 </head>
@@ -67,19 +88,58 @@ table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{border-bottom:1
 <div class="toolbar no-print">
 <span id="userInfo" class="muted"></span>
 <span style="flex:1"></span>
+<button type="button" id="navDashboard" class="secondary">📊 لوحة المؤشرات</button>
 <button type="button" id="navRegistry" class="secondary">🗂️ سجل الزيارات</button>
 <button type="button" id="navNew">➕ زيارة جديدة</button>
 <button type="button" id="navImport" class="secondary hidden">📥 استيراد البيانات الأساسية</button>
 <button type="button" id="navSupervisors" class="secondary hidden">👥 إدارة المشرفين</button>
+<button type="button" id="navReference" class="secondary hidden">🏫 البيانات الأساسية</button>
+<button type="button" id="navActivity" class="secondary">🧾 سجل النشاط</button>
+<button type="button" id="themeBtn" class="ghost" title="الوضع الليلي/النهاري">🌙</button>
 <button type="button" id="signOutBtn" class="ghost">تسجيل الخروج</button>
 </div>
+
+<!-- لوحة المؤشرات -->
+<div id="dashboardView" class="hidden">
+<div class="toolbar no-print"><b>📊 لوحة المؤشرات</b><span style="flex:1"></span>
+<button type="button" id="summaryPrintBtn" class="secondary">🖨️ طباعة تقرير ملخص</button>
+<button type="button" id="backupBtn" class="ghost hidden">💾 نسخة احتياطية JSON</button></div>
+<div id="dashboardContent"><p class="muted">جارٍ التحميل...</p></div>
+</div>
+<div id="reportView" class="hidden"><h2>تقرير ملخص — استمارة زيارة أخصائي الأنظمة المدرسية</h2><div id="reportContent"></div>
+<div class="actions no-print"><button type="button" onclick="show('dashboardView')">رجوع للوحة المؤشرات</button></div></div>
+
+<!-- البيانات الأساسية (للمدير) -->
+<div id="referenceView" class="hidden"><div class="card">
+<h3>إدارة البيانات الأساسية</h3>
+<div class="toolbar"><input type="search" id="refSearch" placeholder="ابحث في المدارس والأخصائيين...">
+<button type="button" id="templateBtn" class="secondary">⬇️ قالب Excel للاستيراد</button></div>
+<p id="refStatus" class="muted"></p>
+<div style="overflow-x:auto"><table><thead><tr><th>النوع</th><th>الاسم</th><th>الولاية/البريد</th><th>إجراءات</th></tr></thead>
+<tbody id="refBody"></tbody></table></div></div></div>
+
+<!-- سجل النشاط -->
+<div id="activityView" class="hidden"><div class="card">
+<h3>🧾 سجل النشاط</h3><p class="muted">المدير يرى نشاط الجميع، وكل مشرف يرى نشاطه فقط.</p>
+<p id="activityStatus" class="muted"></p>
+<div style="overflow-x:auto"><table><thead><tr><th>الوقت</th><th>المستخدم</th><th>النشاط</th><th>التفاصيل</th></tr></thead>
+<tbody id="activityBody"></tbody></table></div></div></div>
 
 <!-- السجل -->
 <div id="registryView">
 <div class="toolbar no-print">
 <input type="search" id="searchBox" placeholder="ابحث باسم المدرسة أو الأخصائي أو المشرف...">
-<button type="button" id="exportCsvBtn" class="secondary">تصدير CSV للظاهرة</button>
+<button type="button" id="exportExcelBtn" class="secondary">تصدير Excel</button>
+<button type="button" id="exportCsvBtn" class="ghost">CSV</button>
 <button type="button" id="refreshBtn" class="ghost">تحديث</button>
+</div>
+<div class="filters no-print">
+<select id="filterSupervisor" class="hidden"></select>
+<select id="filterSchool"></select><select id="filterWilayat"></select><select id="filterYear"></select>
+<select id="filterRating"><option value="">كل التقييمات</option><option>ممتاز</option><option>جيد جدًا</option><option>جيد</option><option>مقبول</option><option>ضعيف</option></select>
+<select id="filterLock"><option value="">كل الحالات</option><option value="open">قابلة للتعديل</option><option value="locked">مقفلة</option><option value="approved">معتمدة</option><option value="pending">بانتظار الاعتماد</option></select>
+<label class="muted">من <input type="date" id="filterFrom"></label><label class="muted">إلى <input type="date" id="filterTo"></label>
+<select id="sortBy"><option value="new">الأحدث حفظًا</option><option value="dateAsc">تاريخ الزيارة ↑</option><option value="pctDesc">النسبة الأعلى</option><option value="pctAsc">النسبة الأدنى</option><option value="school">اسم المدرسة</option></select>
 </div>
 <div class="card">
 <p id="registryStatus" class="muted">جارٍ التحميل...</p>
@@ -87,6 +147,7 @@ table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{border-bottom:1
 <thead><tr><th>المدرسة</th><th>الأخصائي</th><th>تاريخ الزيارة</th><th>النتيجة</th><th>تاريخ الحفظ</th><th>حالة التعديل</th><th class="no-print">إجراءات</th></tr></thead>
 <tbody id="visitsBody"></tbody>
 </table></div>
+<div class="toolbar no-print" style="margin-top:10px"><button type="button" id="prevPageBtn" class="ghost">‹ السابق</button><span id="pageInfo" class="muted"></span><button type="button" id="nextPageBtn" class="ghost">التالي ›</button></div>
 </div>
 </div>
 
@@ -107,18 +168,20 @@ table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{border-bottom:1
 <div class="toolbar"><b>الحسابات المسجلة</b><span style="flex:1"></span><button type="button" id="refreshSupervisorsBtn" class="ghost">تحديث</button></div>
 <p id="supervisorsListStatus" class="muted">جارٍ التحميل...</p>
 <div style="overflow-x:auto"><table id="supervisorsTable" class="hidden">
-<thead><tr><th>الاسم</th><th>البريد</th><th>الدور</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+<thead><tr><th>الاسم</th><th>البريد</th><th>الدور</th><th>الحالة</th><th>المشرف الأول</th><th>هدف شهري</th><th>مدارس مسندة</th><th>إجراءات</th></tr></thead>
 <tbody id="supervisorsBody"></tbody>
 </table></div>
 </div>
+<div class="card"><h3>🔓 طلبات فتح الزيارات المقفلة</h3><div id="unlockList"><p class="muted">جارٍ التحميل...</p></div></div>
 </div>
 
 <!-- الاستيراد (للمدير) -->
 <div id="importView" class="hidden">
 <div class="card">
 <h3>استيراد البيانات الأساسية (المدارس والأخصائيون)</h3>
-<p class="muted">ملف Excel ‏(.xlsx/.xls) أو CSV بعناوين عربية مثل: اسم المدرسة، رمز المدرسة، جنس الطلبة، ولاية المدرسة، اسم الأخصائي، المسمى الوظيفي، الدرجة المالية، المؤهل العلمي والتخصص، سنوات الخبرة، سنة التعيين، الحالة الصحية. تُحفظ السجلات في قاعدة البيانات وتُعبَّأ تلقائيًا في الاستمارة عند اختيار المدرسة أو الأخصائي. الاستيراد للمدير فقط.</p>
-<input type="file" id="importFile" accept=".xlsx,.xls,.csv">
+<p class="muted">ملف Excel ‏(.xlsx/.xls) أو CSV بعناوين عربية مثل: اسم المدرسة، رمز المدرسة، جنس الطلبة، ولاية المدرسة، اسم الأخصائي، المسمى الوظيفي، الدرجة المالية، المؤهل العلمي والتخصص، سنوات الخبرة، سنة التعيين، الحالة الصحية، البريد الإلكتروني للأخصائي. تُحفظ السجلات في قاعدة البيانات وتُعبَّأ تلقائيًا في الاستمارة عند اختيار المدرسة أو الأخصائي. الاستيراد للمدير فقط.</p>
+<div class="toolbar"><input type="file" id="importFile" accept=".xlsx,.xls,.csv">
+<button type="button" id="templateBtn2" class="secondary">⬇️ تنزيل قالب Excel جاهز</button></div>
 <div id="importPreview" style="margin-top:12px"></div>
 <div class="actions" style="justify-content:flex-start">
 <button type="button" id="importSaveBtn" class="hidden">حفظ السجلات المستوردة</button>
@@ -137,10 +200,17 @@ table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{border-bottom:1
 <div id="progressWrap" class="no-print"><div id="progressBar"></div></div>
 <div id="smartAlerts" class="alerts hidden"></div>
 <p id="visitMeta" class="muted"></p>
+<div id="compareBox" class="alerts hidden"></div>
+<div id="prevRecBox" class="alerts hidden"></div>
 <form id="visitForm"><div id="formFields"></div></form>
 <div class="actions no-print">
 <button type="button" id="saveBtn">💾 حفظ الزيارة</button>
 <button type="button" id="printBtn" class="secondary">🖨️ طباعة / PDF</button>
+<button type="button" id="emailBtn" class="secondary hidden">📧 إرسال بالإيميل للأخصائي</button>
+<button type="button" id="copySummaryBtn" class="ghost hidden">📋 نسخ ملخص الزيارة</button>
+<button type="button" id="copyTemplateBtn" class="ghost hidden">📄 نسخ كقالب</button>
+<button type="button" id="approveBtn" class="hidden">✅ اعتماد الزيارة</button>
+<button type="button" id="unlockReqBtn" class="ghost hidden">🔓 طلب فتح</button>
 <button type="button" id="backBtn" class="ghost">رجوع للسجل</button>
 </div>
 <p id="saveStatus" class="muted" style="text-align:center"></p>
@@ -256,12 +326,32 @@ function buildForm(){
   let html = "";
   SECTIONS.forEach((sec,si)=>{
     html += `<details open data-sec="${si}"><summary data-base="${esc(sec[0])}">${esc(sec[0])}</summary>`;
-    sec[1].forEach((it,ii)=>{ html += fieldHtml(si,ii,it[0],it[1]); });
+    sec[1].forEach((it,ii)=>{ html += fieldHtml(si,ii,it[0],it[1]);
+      if(si===2&&ii===0) html += `<div class="row"><label for="specialistEmail">البريد الإلكتروني للأخصائي (اختياري، لإرسال نتيجة الزيارة)</label><input id="specialistEmail" type="email" dir="ltr" placeholder="specialist@example.com"></div>`; });
+    if(si>=4) html += `<div class="row"><label for="evidence_${si}">الأدلة والشواهد — ${esc(sec[0])}</label><textarea id="evidence_${si}" data-evidence="${si}" placeholder="اذكر الشواهد والأدلة الداعمة، خصوصًا عند ضعف هذا المحور"></textarea></div>`;
     html += `</details>`;
   });
-  html += `<details open><summary>التوقيعات</summary>
-    <div class="sigRow"><label>توقيع المشرف القائم بالزيارة</label><input id="sig1name" placeholder="الاسم"><input id="sig1date" type="date"></div>
-    <div class="sigRow"><label>توقيع مدير المدرسة</label><input id="sig2name" placeholder="الاسم"><input id="sig2date" type="date"></div></details>`;
+  html += `<details open><summary>خطة المتابعة والتوصيات</summary>
+    <div id="recRows"></div>
+    <div class="actions no-print" style="justify-content:flex-start;padding-inline:14px"><button type="button" class="secondary" onclick="addRec()">➕ إضافة توصية</button></div>
+    </details>
+  <details open><summary>التوصية الختامية والمتابعة</summary>
+    <div class="row"><label for="finalRecommendation">التوصية الختامية</label>
+    <select id="finalRecommendation"><option value="">— اختر —</option><option>متابعة عادية</option><option>زيارة متابعة قريبة</option><option>دعم وتدريب</option><option>تصعيد للإدارة</option></select></div>
+    <div class="row"><label for="nextVisitDate">تاريخ الزيارة القادمة المقترح</label><input id="nextVisitDate" type="date"></div>
+    </details>
+  <details open><summary>مرفقات الشواهد (صور/ملفات)</summary>
+    <div class="row no-print"><label for="attachInput">إرفاق صورة أو ملف شاهد (حتى 10MB: صور أو PDF)</label>
+    <input id="attachInput" type="file" multiple accept="image/*,.pdf"></div>
+    <div id="attachList"></div>
+    </details>
+  <details open><summary>التوقيعات</summary>
+    <div class="sigRow"><label>توقيع المشرف القائم بالزيارة</label><input id="sig1name" placeholder="الاسم"><input id="sig1date" type="date">
+    <canvas id="sigCanvas1" class="sig" width="600" height="180"></canvas>
+    <button type="button" class="ghost no-print" onclick="clearSig('sig1')">مسح التوقيع</button></div>
+    <div class="sigRow"><label>توقيع مدير المدرسة</label><input id="sig2name" placeholder="الاسم"><input id="sig2date" type="date">
+    <canvas id="sigCanvas2" class="sig" width="600" height="180"></canvas>
+    <button type="button" class="ghost no-print" onclick="clearSig('sig2')">مسح التوقيع</button></div></details>`;
   $("formFields").innerHTML = html;
 }
 
@@ -393,7 +483,7 @@ async function loadReference(){
 function fillFromRecord(d){
   const map={school_name:"f_1_0",school_code:"f_1_1",student_gender:"f_1_2",wilayat:"f_1_3",
     specialist_name:"f_2_0",job_title:"f_2_1",financial_grade:"f_2_2",experience_years:"f_2_4",
-    appointment_year:"f_2_5",health_status:"f_2_6",health_detail:"healthDetail",health_notes:"healthNotes"};
+    appointment_year:"f_2_5",health_status:"f_2_6",specialist_email:"specialistEmail",health_detail:"healthDetail",health_notes:"healthNotes"};
   Object.entries(map).forEach(([k,id])=>{ if(d[k]!==undefined&&d[k]!==""&&$(id)) $(id).value=String(d[k]); });
   if(d.qualification&&QUALIFICATIONS.includes(d.qualification)) $("qualSel").value=d.qualification;
   if(d.specialization&&SPECIALIZATIONS.includes(d.specialization)) $("specSel").value=d.specialization;
@@ -526,7 +616,7 @@ async function saveImport(){
   const {error}=await sb.from("reference_records").upsert(records,{onConflict:"kind,external_key"});
   $("importSaveBtn").disabled=false;
   if(error){ $("importStatus").textContent="تعذّر الحفظ: "+error.message; return; }
-  $("importStatus").textContent="تم حفظ "+records.length+" سجلًا أساسيًا ✓";
+  $("importStatus").textContent="تم حفظ "+records.length+" سجلًا أساسيًا ✓"; logActivity("import",{count:records.length}); toast("استُوردت البيانات الأساسية ✓");
   await loadReference();
 }
 
@@ -624,7 +714,7 @@ async function addSupervisor(e){
     }else{
       status.textContent="أُنشئ الحساب لكن تعذّر تفعيل ملفه تلقائيًا. حدّث قائمة الحسابات أسفل وفعّله يدويًا بزر «تفعيل».";
     }
-    await loadSupervisors();
+    logActivity("supervisor_add",{email}); await loadSupervisors();
   }catch(err){
     status.textContent=signupErrorText(err);
   }finally{
@@ -685,7 +775,589 @@ document.addEventListener("input",e=>{
     recalc();
   }
 });
-buildForm(); recalc();
+
+/* ================= الحزمة الاحترافية ================= */
+let profilesAll=[], assignedSchools=[], unlockRequests=[], regPage=1, formDirty=false, pendingFiles=[], currentAttachments=[], sigData={sig1:"",sig2:""};
+const PAGE_SIZE=20;
+HEADER_MAP["البريد الإلكتروني للأخصائي"]="specialist_email"; HEADER_MAP["بريد الأخصائي"]="specialist_email"; HEADER_MAP["الإيميل"]="specialist_email"; HEADER_MAP["البريد الإلكتروني"]="specialist_email";
+function toast(msg,err){ const t=document.createElement("div"); t.className="toast"+(err?" err":""); t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.classList.add("show")); setTimeout(()=>{t.classList.remove("show"); setTimeout(()=>t.remove(),300);},3800); }
+async function logActivity(action,details){ try{ await sb.from("activity_log").insert({user_id:currentUser.id,action,details:details||{}}); }catch(_){} }
+function isAdminUser(){ return currentProfile?.role==="admin"; }
+function roleName(r){ return r==="admin"?"مدير":r==="senior"?"مشرف أول":"مشرف"; }
+function visitStatus(v){ return v?.status||"draft"; }
+function deadlineInfo(v){
+  const mine=currentUser&&v.supervisor_id===currentUser.id;
+  const unlock=v.unlock_until?new Date(v.unlock_until).getTime():0;
+  if(unlock>Date.now()) return {locked:false,mine,text:"مفتوحة استثنائيًا حتى "+fmtDateTime(v.unlock_until)};
+  if(visitStatus(v)==="approved") return {locked:true,mine,text:"معتمدة ومقفلة"+(v.approved_at?" ("+fmtDateTime(v.approved_at)+")":"")};
+  const ms=new Date(v.created_at).getTime()+5*86400000-Date.now();
+  if(ms<=0) return {locked:true,mine,text:"مقفلة (انتهت مهلة 5 أيام)"};
+  const d=Math.floor(ms/86400000),h=Math.floor(ms%86400000/3600000);
+  return {locked:false,mine,text:"متبقٍ للتعديل/الحذف: "+(d?d+" يوم و":"")+h+" ساعة"};
+}
+function show(view){ ["registryView","importView","formView","supervisorsView","dashboardView","referenceView","activityView","reportView"].forEach(v=>{const el=$(v); if(el) el.classList.toggle("hidden",v!==view);}); window.scrollTo({top:0}); }
+
+/* ---- أقسام الاستمارة الإضافية ---- */
+function recRowHtml(r,i){ r=r||{};
+  return `<div class="recRow" data-rec="${i}">
+  <input id="rec_text_${i}" placeholder="التوصية" value="${esc(r.text||"")}">
+  <input id="rec_owner_${i}" placeholder="المسؤول" value="${esc(r.owner||"")}">
+  <input id="rec_due_${i}" type="date" value="${esc(r.due||"")}">
+  <select id="rec_status_${i}">${["لم تبدأ","جارية","منجزة","متأخرة"].map(s=>`<option ${r.status===s?"selected":""}>${s}</option>`).join("")}</select>
+  <button type="button" class="ghost no-print" onclick="removeRec(${i})">✖</button></div>`;
+}
+function renderRecs(list){ $("recRows").innerHTML=(list&&list.length?list:[{}]).map(recRowHtml).join(""); }
+function collectRecs(){ const out=[]; document.querySelectorAll("[data-rec]").forEach(row=>{ const i=row.dataset.rec;
+  const r={text:$("rec_text_"+i)?.value.trim()||"",owner:$("rec_owner_"+i)?.value.trim()||"",due:$("rec_due_"+i)?.value||"",status:$("rec_status_"+i)?.value||"لم تبدأ"};
+  if(r.text) out.push(r); }); return out; }
+function addRec(){ const list=collectRecs(); list.push({}); renderRecs(list); formDirty=true; }
+function removeRec(i){ const list=collectRecs(); list.splice(i,1); renderRecs(list); formDirty=true; }
+function collectForm(){
+  const data={};
+  document.querySelectorAll("#formFields input,#formFields select,#formFields textarea").forEach(el=>{ if(el.id&&!el.id.startsWith("rec_")&&el.type!=="file") data[el.id]=el.value; });
+  const q=$("qualSel")?.value||"",sp=$("specSel")?.value||"";
+  data.f_2_3=[q,sp].filter(Boolean).join(" - ");
+  if($("qualOther")?.value) data.f_2_3+=(data.f_2_3?" - ":"")+$("qualOther").value;
+  data.specialist_email=$("specialistEmail")?.value.trim()||"";
+  data.recommendations=collectRecs();
+  data.evidence={}; document.querySelectorAll("[data-evidence]").forEach(el=>{ if(el.value.trim()) data.evidence[el.dataset.evidence]=el.value.trim(); });
+  data.final_recommendation=$("finalRecommendation")?.value||"";
+  data.next_visit_date=$("nextVisitDate")?.value||"";
+  data.signatures={sig1:sigData.sig1||"",sig2:sigData.sig2||""};
+  data.attachments=currentAttachments||[];
+  return data;
+}
+function applyForm(data){
+  data=data||{};
+  renderRecs(data.recommendations||[]);
+  document.querySelectorAll("#formFields input,#formFields select,#formFields textarea").forEach(el=>{
+    if(el.id&&data[el.id]!==undefined&&el.type!=="file") el.value=data[el.id]; });
+  if($("specialistEmail")) $("specialistEmail").value=data.specialist_email||"";
+  document.querySelectorAll("[data-evidence]").forEach(el=>el.value=(data.evidence||{})[el.dataset.evidence]||"");
+  if($("finalRecommendation")) $("finalRecommendation").value=data.final_recommendation||"";
+  if($("nextVisitDate")) $("nextVisitDate").value=data.next_visit_date||"";
+  sigData={sig1:data.signatures?.sig1||"",sig2:data.signatures?.sig2||""};
+  drawSigImages(); currentAttachments=data.attachments||[]; renderAttachments();
+  if(data.f_2_3&&!$("qualSel").value){ const parts=String(data.f_2_3).split(" - ");
+    if(QUALIFICATIONS.includes(parts[0])) $("qualSel").value=parts[0];
+    if(SPECIALIZATIONS.includes(parts[1])) $("specSel").value=parts[1]; }
+  if(!$("f_2_6").value) $("f_2_6").value="جيدة";
+  recalc();
+  if(data.healthDetail) $("healthDetail").value=data.healthDetail;
+  if(data.healthOther) $("healthOther").value=data.healthOther;
+  if(data.healthNotes) $("healthNotes").value=data.healthNotes;
+  recalc(); updateComparison(); updatePrevRecs();
+}
+function setReadOnly(ro){ readOnly=ro;
+  document.querySelectorAll("#formFields input,#formFields select,#formFields textarea").forEach(el=>el.disabled=ro);
+  document.querySelectorAll("#formFields canvas").forEach(c=>c.style.pointerEvents=ro?"none":"auto");
+  $("saveBtn").disabled=ro; $("saveBtn").textContent=ro?"🔒 مقفلة (قراءة فقط)":"💾 حفظ الزيارة";
+  $("attachInput").disabled=ro;
+}
+/* توقيع بالرسم */
+function initSig(id,key){ const c=$(id); if(!c||c.dataset.init) return; c.dataset.init=1;
+  const ctx=c.getContext("2d"); ctx.lineWidth=2.2; ctx.lineCap="round"; ctx.strokeStyle="#1F4E78";
+  let drawing=false,last=null;
+  const pos=e=>{ const r=c.getBoundingClientRect(); return {x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height}; };
+  c.addEventListener("pointerdown",e=>{ if(readOnly) return; drawing=true; last=pos(e); c.setPointerCapture(e.pointerId); });
+  c.addEventListener("pointermove",e=>{ if(!drawing) return; const p=pos(e); ctx.beginPath(); ctx.moveTo(last.x,last.y); ctx.lineTo(p.x,p.y); ctx.stroke(); last=p; });
+  const end=()=>{ if(!drawing) return; drawing=false; sigData[key]=c.toDataURL("image/jpeg",0.72); formDirty=true; saveDraft(); };
+  c.addEventListener("pointerup",end); c.addEventListener("pointercancel",end);
+}
+function drawSigImages(){ [["sigCanvas1","sig1"],["sigCanvas2","sig2"]].forEach(([id,key])=>{ const c=$(id); if(!c) return;
+  const ctx=c.getContext("2d"); ctx.fillStyle="#fff"; ctx.fillRect(0,0,c.width,c.height);
+  if(sigData[key]){ const img=new Image(); img.onload=()=>ctx.drawImage(img,0,0,c.width,c.height); img.src=sigData[key]; } }); }
+function clearSig(key){ sigData[key]=""; drawSigImages(); formDirty=true; }
+/* مرفقات الشواهد */
+function renderAttachments(){ const box=$("attachList"); if(!box) return;
+  box.innerHTML=currentAttachments.length?currentAttachments.map((a,i)=>
+   `<div class="row"><span style="flex:1">📎 ${esc(a.name)} <span class="muted">(${Math.round((a.size||0)/1024)} KB)</span></span>
+    <button type="button" class="ghost" onclick="viewAttachment(${i})">عرض</button>
+    ${readOnly?"":`<button type="button" class="danger" onclick="deleteAttachment(${i})">حذف</button>`}</div>`).join("")
+   :'<p class="muted">لا توجد مرفقات شواهد بعد.</p>';
+  if(pendingFiles.length) box.innerHTML+=`<p class="muted">بانتظار الحفظ لرفع: ${pendingFiles.map(f=>esc(f.name)).join("، ")}</p>`;
+}
+async function viewAttachment(i){ const a=currentAttachments[i]; if(!a) return;
+  const {data,error}=await sb.storage.from("visit-evidence").createSignedUrl(a.path,600);
+  if(error){ toast("تعذّر فتح المرفق: "+error.message,true); return; } window.open(data.signedUrl,"_blank"); }
+async function deleteAttachment(i){ const a=currentAttachments[i]; if(!a||!confirm("حذف المرفق "+a.name+"؟")) return;
+  const {error}=await sb.storage.from("visit-evidence").remove([a.path]);
+  if(error){ toast("تعذّر حذف المرفق: "+error.message,true); return; }
+  currentAttachments.splice(i,1); renderAttachments(); formDirty=true; toast("حُذف المرفق، احفظ الزيارة لتثبيت التغيير."); }
+async function uploadPending(visitId){
+  for(const f of pendingFiles){
+    const path=visitId+"/"+Date.now()+"_"+f.name.replace(/[^\w.\-]+/g,"_");
+    const {error}=await sb.storage.from("visit-evidence").upload(path,f,{contentType:f.type||undefined});
+    if(error){ toast("تعذّر رفع "+f.name+": "+error.message+" (تأكد من تشغيل ملف SQL الشامل لإنشاء مخزن الشواهد)",true); continue; }
+    currentAttachments.push({path,name:f.name,size:f.size,type:f.type});
+  }
+  pendingFiles=[]; renderAttachments();
+}
+/* مقارنة وتوصيات سابقة */
+function sectionPcts(data){ return SECTIONS.map((sec,si)=>{ let t=0,c=0;
+  sec[1].forEach((it,ii)=>{ if(it[1]==="duty"||it[1]==="check"){ const p=pts(it[1],data?.["f_"+si+"_"+ii]); if(p!==null){t+=p;c++;} } });
+  return c?Math.round(t/(c*2)*100):null; }); }
+function prevVisit(){ const school=$("f_1_0")?.value.trim(),spec=$("f_2_0")?.value.trim(); if(!school) return null;
+  return visits.filter(v=>v.school_name===school&&(!currentVisit||v.id!==currentVisit.id)&&(!spec||v.specialist_name===spec))
+    .sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))[0]||null; }
+function updateComparison(){ const box=$("compareBox"); if(!box) return; const prev=prevVisit();
+  if(!prev){ box.classList.add("hidden"); return; }
+  const cur=score(),curSecs=sectionPcts(collectForm()),prevSecs=sectionPcts(prev.form_data);
+  const diff=(cur.cnt&&prev.percentage!=null)?(Math.round((cur.pct-prev.percentage)*10)/10):null;
+  box.classList.remove("hidden");
+  box.innerHTML=`<b>📊 مقارنة بالزيارة السابقة</b> (${esc(prev.visit_date||fmtDateTime(prev.created_at))}): النسبة السابقة ${prev.percentage??"—"}% (${esc(prev.rating||"")})`+
+   (diff!==null?` — الفرق الآن <b style="color:${diff>=0?"green":"#b3261e"}">${diff>=0?"+":""}${diff}%</b>`:"")+
+   `<div style="margin-top:6px">`+SECTIONS.map((s,i)=>prevSecs[i]!==null&&curSecs[i]!==null?`<span class="chip">${esc(s[0])}: ${prevSecs[i]}% ← ${curSecs[i]}%</span>`:"").join(" ")+`</div>`;
+}
+function updatePrevRecs(){ const box=$("prevRecBox"); if(!box) return; const prev=prevVisit();
+  const open=(prev?.form_data?.recommendations||[]).filter(r=>r.status!=="منجزة");
+  if(!open.length){ box.classList.add("hidden"); return; }
+  box.classList.remove("hidden");
+  box.innerHTML=`<b>📌 توصيات سابقة غير منجزة لهذه المدرسة:</b><ul>`+open.map(r=>`<li>${esc(r.text)} — ${esc(r.owner||"")} — ${esc(r.due||"")} (${esc(r.status)})</li>`).join("")+
+   `</ul><button type="button" class="secondary no-print" onclick="importPrevRecs()">إضافتها لخطة متابعة هذه الزيارة</button>`;
+}
+function importPrevRecs(){ const prev=prevVisit(); const open=(prev?.form_data?.recommendations||[]).filter(r=>r.status!=="منجزة");
+  const cur=collectRecs(); open.forEach(r=>{ if(!cur.some(c=>c.text===r.text)) cur.push({...r}); });
+  renderRecs(cur); formDirty=true; toast("أُضيفت التوصيات السابقة لخطة المتابعة."); }
+/* مسودة محلية */
+function draftKey(){ return "visitDraft_"+(currentUser?.id||"anon"); }
+function saveDraft(){ if(!currentUser||readOnly) return;
+  try{ localStorage.setItem(draftKey(),JSON.stringify({data:collectForm(),visitId:currentVisit?.id||null,ts:Date.now()})); }catch(_){} }
+function clearDraft(){ try{ localStorage.removeItem(draftKey()); }catch(_){} formDirty=false; }
+window.addEventListener("beforeunload",e=>{ if(formDirty&&!$("formView").classList.contains("hidden")){ e.preventDefault(); e.returnValue=""; } });
+
+function newVisit(templateData){
+  currentVisit=null; pendingFiles=[];
+  document.querySelectorAll("#formFields input,#formFields select,#formFields textarea").forEach(el=>el.value="");
+  renderRecs([]); sigData={sig1:"",sig2:""}; currentAttachments=[];
+  const now=new Date(),y=now.getFullYear();
+  if(templateData){ applyForm(templateData); }
+  else{
+    let draft=null; try{ draft=JSON.parse(localStorage.getItem(draftKey())||"null"); }catch(_){}
+    if(draft?.data&&confirm("توجد مسودة محلية غير محفوظة من "+fmtDateTime(new Date(draft.ts).toISOString())+". استعادتها؟")){ applyForm(draft.data); }
+  }
+  if(!$("f_0_0").value) $("f_0_0").value=(now.getMonth()>=8?y+"/"+(y+1):(y-1)+"/"+y);
+  if(templateData||!$("f_0_2").value) $("f_0_2").value=now.toISOString().slice(0,10);
+  if(!$("f_2_6").value) $("f_2_6").value="جيدة";
+  if(currentProfile?.full_name&&!$("f_0_3").value) $("f_0_3").value=currentProfile.full_name;
+  $("visitMeta").textContent=templateData?"زيارة جديدة منسوخة كقالب — عدّل ثم احفظ.":"زيارة جديدة — لم تُحفظ بعد. تُحفظ مسودة تلقائيًا في متصفحك.";
+  $("saveStatus").textContent=""; formDirty=!!templateData;
+  setReadOnly(false); recalc(); updateFormButtons(); show("formView");
+}
+function copyAsTemplate(v){ const d=JSON.parse(JSON.stringify(v.form_data||{}));
+  d.signatures={sig1:"",sig2:""}; d.attachments=[]; d.sig1date=""; d.sig2date="";
+  newVisit(d); toast("نُسخت الزيارة كقالب لزيارة جديدة."); }
+function openVisit(v){ currentVisit=v; pendingFiles=[]; applyForm(v.form_data);
+  const info=deadlineInfo(v),editable=!info.locked&&info.mine;
+  $("visitMeta").textContent="تاريخ أول حفظ: "+fmtDateTime(v.created_at)+" — "+info.text+" — الحالة: "+({draft:"مسودة",submitted:"مقدّمة",approved:"معتمدة"}[visitStatus(v)]||visitStatus(v))
+    +(v.admin_comment?" — تعليق المدير: "+v.admin_comment:"")+(info.mine?"":" — زيارة مشرف آخر (قراءة فقط)");
+  $("saveStatus").textContent=""; formDirty=false;
+  setReadOnly(!editable); updateFormButtons(); show("formView");
+}
+function updateFormButtons(){
+  const v=currentVisit,info=v?deadlineInfo(v):null;
+  $("approveBtn").classList.toggle("hidden",!(isAdminUser()&&v&&visitStatus(v)!=="approved"));
+  $("unlockReqBtn").classList.toggle("hidden",!(v&&info.locked&&info.mine));
+  $("emailBtn").classList.toggle("hidden",!v);
+  $("copySummaryBtn").classList.toggle("hidden",!v);
+  $("copyTemplateBtn").classList.toggle("hidden",!v);
+}
+/* إيميل الأخصائي */
+function visitSummaryText(v){
+  const d=v.form_data||{},secs=sectionPcts(d);
+  const strengths=[],weaknesses=[];
+  SECTIONS.forEach((sec,si)=>sec[1].forEach((it,ii)=>{ const val=d["f_"+si+"_"+ii];
+    if(it[1]==="duty"&&val==="نعم") strengths.push(it[0]);
+    if((it[1]==="duty"&&(val==="لا"||val==="جزئيًا"))||(it[1]==="check"&&val==="لا")) weaknesses.push(it[0]+" ("+val+")"); }));
+  const lines=[`استمارة زيارة أخصائي الأنظمة المدرسية`,
+   `المدرسة: ${v.school_name||d.f_1_0||""}`,`الأخصائي: ${v.specialist_name||d.f_2_0||""}`,
+   `تاريخ الزيارة: ${v.visit_date||d.f_0_2||""}`,`المشرف: ${d.f_0_3||""}`,
+   `النقاط: ${v.total_score??""} — النسبة: ${v.percentage??""}% — التقييم: ${v.rating||""}`,"",
+   "نسب المحاور:",...SECTIONS.map((s,i)=>secs[i]!==null?`- ${s[0]}: ${secs[i]}%`:"").filter(Boolean),"",
+   "أبرز نقاط القوة:",...(strengths.slice(0,8).map(s=>"- "+s)),"",
+   "نقاط تحتاج تطويرًا:",...(weaknesses.slice(0,8).map(s=>"- "+s)),"",
+   "خطة المتابعة والتوصيات:",...((d.recommendations||[]).map(r=>`- ${r.text} | المسؤول: ${r.owner||""} | الموعد: ${r.due||""} | الحالة: ${r.status}`)),"",
+   `التوصية الختامية: ${d.final_recommendation||""}`,`تاريخ الزيارة القادمة المقترح: ${d.next_visit_date||""}`,"",
+   "ملاحظات المشرف:",d.f_10_0||"","",
+   "ملاحظة: لإرفاق نسخة PDF، اطبع الاستمارة من النظام (طباعة/PDF) وأرفق الملف يدويًا في هذا البريد."];
+  return lines.join("\n");
+}
+function currentVisitObject(){ if(currentVisit) return {...currentVisit,form_data:collectForm()};
+  const d=collectForm(),s=score(); return {school_name:d.f_1_0,specialist_name:d.f_2_0,visit_date:d.f_0_2,total_score:s.tot,percentage:s.cnt?s.pct:null,rating:s.rating,form_data:d}; }
+function emailVisit(v){ v=v||currentVisitObject();
+  let email=(v.form_data?.specialist_email||"").trim();
+  if(!email){ email=(prompt("أدخل البريد الإلكتروني للأخصائي:")||"").trim(); if(!email) return; }
+  const subject="نتيجة زيارة أخصائي الأنظمة المدرسية — "+(v.school_name||"")+" — "+(v.visit_date||"");
+  const href="mailto:"+encodeURIComponent(email)+"?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(visitSummaryText(v));
+  logActivity("email_visit",{visit_id:v.id||null,to:email});
+  toast("سيُفتح برنامج بريدك بنص جاهز. أرفق PDF يدويًا بعد طباعته من النظام إن رغبت.");
+  location.href=href;
+}
+async function copySummary(v){ v=v||currentVisitObject();
+  try{ await navigator.clipboard.writeText(visitSummaryText(v)); toast("نُسخ ملخص الزيارة ✓"); }
+  catch(_){ prompt("انسخ الملخص:",visitSummaryText(v)); } }
+
+/* ---- البيانات الأساسية ---- */
+async function loadReference(){
+  const {data,error}=await sb.from("reference_records").select("*").order("external_key");
+  if(error){ console.error(error); return; }
+  referenceRecords=data||[];
+  try{ const {data:as}=await sb.from("supervisor_schools").select("school_key,school_name").eq("supervisor_id",currentUser.id);
+    assignedSchools=as||[]; }catch(_){ assignedSchools=[]; }
+  let schools=referenceRecords.filter(r=>r.kind==="school");
+  if(assignedSchools.length&&!isAdminUser()){
+    const keys=new Set(assignedSchools.flatMap(a=>[a.school_key,a.school_name]));
+    schools=schools.filter(r=>keys.has(r.external_key)||keys.has(r.data.school_name));
+  }
+  const specs=referenceRecords.filter(r=>r.kind==="specialist");
+  $("schoolList").innerHTML=schools.map(r=>`<option value="${esc(r.data.school_name||r.external_key)}">`).join("");
+  $("specialistList").innerHTML=specs.map(r=>`<option value="${esc(r.data.specialist_name||r.external_key)}">`).join("");
+  renderReferenceAdmin();
+}
+function renderReferenceAdmin(){ const body=$("refBody"); if(!body) return;
+  const q=($("refSearch")?.value||"").trim();
+  const list=referenceRecords.filter(r=>!q||JSON.stringify(r.data).includes(q)||r.external_key.includes(q));
+  $("refStatus").textContent="عدد السجلات: "+list.length;
+  body.innerHTML=list.map(r=>`<tr><td>${r.kind==="school"?"مدرسة":"أخصائي"}</td><td>${esc(r.data.school_name||r.data.specialist_name||r.external_key)}</td>
+   <td>${esc(r.data.wilayat||r.data.specialist_email||"")}</td>
+   <td style="white-space:nowrap"><button type="button" class="ghost" onclick="editReference('${r.id}')">تعديل</button>
+   <button type="button" class="danger" onclick="deleteReference('${r.id}')">حذف</button></td></tr>`).join("");
+}
+async function editReference(id){ const r=referenceRecords.find(x=>x.id===id); if(!r) return;
+  const txt=prompt("عدّل بيانات السجل (JSON):",JSON.stringify(r.data,null,1)); if(txt===null) return;
+  let data; try{ data=JSON.parse(txt); }catch(_){ toast("صيغة JSON غير صحيحة.",true); return; }
+  const {error}=await sb.from("reference_records").update({data,updated_at:new Date().toISOString()}).eq("id",id);
+  if(error){ toast("تعذّر التعديل: "+error.message,true); return; }
+  toast("حُدّث السجل ✓"); logActivity("reference_update",{id}); await loadReference(); }
+async function deleteReference(id){ if(!confirm("حذف هذا السجل الأساسي؟ لا يؤثر على الزيارات المحفوظة.")) return;
+  const {error}=await sb.from("reference_records").delete().eq("id",id);
+  if(error){ toast("تعذّر الحذف: "+error.message,true); return; }
+  toast("حُذف السجل ✓"); logActivity("reference_delete",{id}); await loadReference(); }
+function downloadTemplate(){
+  const rows=[{"اسم المدرسة":"مدرسة مثال","رمز المدرسة":"1234","جنس الطلبة":"ذكور","ولاية المدرسة":"السيب",
+   "اسم الأخصائي":"أخصائي مثال","البريد الإلكتروني للأخصائي":"specialist@example.com","المسمى الوظيفي":"ثاني","الدرجة المالية":"التاسعة",
+   "المؤهل العلمي":"بكالوريوس","التخصص":"تقنية المعلومات","سنوات الخبرة":"5","سنة التعيين":"2020","الحالة الصحية":"جيدة"}];
+  const ws=XLSX.utils.json_to_sheet(rows),wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,"البيانات الأساسية"); XLSX.writeFile(wb,"قالب-البيانات-الأساسية.xlsx");
+}
+
+/* ---- السجل والفلاتر ---- */
+async function loadVisits(){
+  $("registryStatus").textContent="جارٍ التحميل...";
+  const {data,error}=await sb.from("visits").select("*").order("created_at",{ascending:false}).limit(1000);
+  if(error){ $("registryStatus").textContent="تعذّر تحميل الزيارات: "+error.message; return; }
+  visits=data||[];
+  try{ const {data:pr}=await sb.from("profiles").select("*").order("created_at"); profilesAll=pr||[]; }catch(_){}
+  populateFilters(); renderVisits(); renderDashboard();
+}
+function populateFilters(){
+  const fill=(id,vals,all)=>{ const el=$(id),cur=el.value;
+    el.innerHTML=`<option value="">${all}</option>`+[...new Set(vals.filter(Boolean))].sort().map(v=>`<option>${esc(v)}</option>`).join("");
+    el.value=cur; };
+  fill("filterSchool",visits.map(v=>v.school_name),"كل المدارس");
+  fill("filterWilayat",visits.map(v=>v.form_data?.f_1_3),"كل الولايات");
+  fill("filterYear",visits.map(v=>v.form_data?.f_0_0),"كل الأعوام");
+  const sup=$("filterSupervisor"),cur=sup.value;
+  sup.innerHTML=`<option value="">كل المشرفين</option>`+profilesAll.map(p=>`<option value="${p.id}">${esc(p.full_name||p.email)}</option>`).join("");
+  sup.value=cur;
+  sup.classList.toggle("hidden",!(isAdminUser()||currentProfile?.role==="senior"));
+}
+function visibleVisits(){
+  const q=$("searchBox").value.trim();
+  let list=visits.filter(v=>{
+    if(q&&![v.school_name,v.specialist_name,v.rating,v.form_data?.f_0_3].join(" ").includes(q)) return false;
+    if($("filterSupervisor").value&&v.supervisor_id!==$("filterSupervisor").value) return false;
+    if($("filterSchool").value&&v.school_name!==$("filterSchool").value) return false;
+    if($("filterWilayat").value&&v.form_data?.f_1_3!==$("filterWilayat").value) return false;
+    if($("filterYear").value&&v.form_data?.f_0_0!==$("filterYear").value) return false;
+    if($("filterRating").value&&v.rating!==$("filterRating").value) return false;
+    if($("filterFrom").value&&(!v.visit_date||v.visit_date<$("filterFrom").value)) return false;
+    if($("filterTo").value&&(!v.visit_date||v.visit_date>$("filterTo").value)) return false;
+    const lock=$("filterLock").value,info=deadlineInfo(v);
+    if(lock==="locked"&&!info.locked) return false;
+    if(lock==="open"&&info.locked) return false;
+    if(lock==="approved"&&visitStatus(v)!=="approved") return false;
+    if(lock==="pending"&&visitStatus(v)==="approved") return false;
+    return true;
+  });
+  const sort=$("sortBy").value;
+  list.sort((a,b)=> sort==="dateAsc"?String(a.visit_date||"").localeCompare(String(b.visit_date||""))
+    : sort==="pctDesc"?(b.percentage??-1)-(a.percentage??-1)
+    : sort==="pctAsc"?(a.percentage??999)-(b.percentage??999)
+    : sort==="school"?String(a.school_name||"").localeCompare(String(b.school_name||""),"ar")
+    : new Date(b.created_at)-new Date(a.created_at));
+  return list;
+}
+function renderVisits(){
+  const list=visibleVisits(),pages=Math.max(1,Math.ceil(list.length/PAGE_SIZE));
+  if(regPage>pages) regPage=pages;
+  const pageList=list.slice((regPage-1)*PAGE_SIZE,regPage*PAGE_SIZE);
+  $("registryStatus").textContent=list.length?("عدد الزيارات الظاهرة: "+list.length+" — صفحة "+regPage+" من "+pages):"لا توجد زيارات مطابقة.";
+  $("visitsTable").classList.toggle("hidden",!list.length);
+  $("pageInfo").textContent="صفحة "+regPage+" / "+pages;
+  $("visitsBody").innerHTML=pageList.map(v=>{
+    const info=deadlineInfo(v),editable=!info.locked&&info.mine;
+    return `<tr><td>${esc(v.school_name||"—")}</td><td>${esc(v.specialist_name||"—")}</td>
+     <td>${esc(v.visit_date||"—")}</td><td>${esc(v.rating||"—")}${v.percentage!=null?" ("+v.percentage+"%)":""}</td>
+     <td>${fmtDateTime(v.created_at)}</td><td>${esc(info.text)}<br><span class="muted">${({draft:"مسودة",submitted:"مقدّمة",approved:"معتمدة ✓"}[visitStatus(v)]||"")}</span></td>
+     <td class="no-print"><div style="display:flex;gap:5px;flex-wrap:wrap">
+      <button type="button" class="secondary" data-open="${v.id}">${editable?"فتح/تعديل":"فتح"}</button>
+      <button type="button" class="ghost" data-copy="${v.id}">نسخ كقالب</button>
+      <button type="button" class="ghost" data-email="${v.id}">📧 إيميل</button>
+      ${isAdminUser()&&visitStatus(v)!=="approved"?`<button type="button" class="ghost" data-approve="${v.id}">اعتماد</button>`:""}
+      ${info.locked&&info.mine?`<button type="button" class="ghost" data-unlock="${v.id}">طلب فتح</button>`:""}
+      ${editable?`<button type="button" class="danger" data-del="${v.id}">حذف</button>`:""}
+     </div></td></tr>`;
+  }).join("");
+  const bind=(attr,fn)=>document.querySelectorAll("["+attr+"]").forEach(b=>b.onclick=()=>fn(visits.find(v=>v.id===b.getAttribute(attr))));
+  bind("data-open",openVisit); bind("data-copy",copyAsTemplate); bind("data-email",emailVisit);
+  bind("data-approve",approveVisit); bind("data-unlock",requestUnlock);
+  document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>deleteVisit(b.dataset.del));
+}
+async function deleteVisit(id){ if(!confirm("حذف هذه الزيارة نهائيًا؟")) return;
+  const {error}=await sb.from("visits").delete().eq("id",id);
+  if(error){ toast("تعذّر الحذف: "+error.message,true); return; }
+  toast("حُذفت الزيارة ✓"); logActivity("visit_delete",{visit_id:id}); await loadVisits(); }
+async function approveVisit(v){ if(!v) return;
+  const comment=prompt("تعليق المدير على الاعتماد (اختياري):","")??null; if(comment===null) return;
+  const {error}=await sb.from("visits").update({status:"approved",approved_by:currentUser.id,approved_at:new Date().toISOString(),admin_comment:comment}).eq("id",v.id);
+  if(error){ toast("تعذّر الاعتماد: "+error.message+" (تأكد من تشغيل ملف SQL الشامل)",true); return; }
+  toast("اعتُمدت الزيارة وقُفلت ✓"); logActivity("visit_approve",{visit_id:v.id});
+  await loadVisits(); if(currentVisit?.id===v.id) openVisit(visits.find(x=>x.id===v.id)); }
+async function requestUnlock(v){ if(!v) return;
+  const reason=prompt("سبب طلب فتح الزيارة المقفلة (سيصل للمدير):"); if(!reason?.trim()) return;
+  const {error}=await sb.from("unlock_requests").insert({visit_id:v.id,requested_by:currentUser.id,reason:reason.trim()});
+  if(error){ toast("تعذّر إرسال الطلب: "+error.message+" (تأكد من تشغيل ملف SQL الشامل)",true); return; }
+  toast("أُرسل طلب الفتح للمدير ✓"); logActivity("unlock_request",{visit_id:v.id}); }
+async function saveVisit(){
+  if(readOnly) return;
+  const data=collectForm(),s=score();
+  if(!data.f_1_0?.trim()){ toast("أدخل اسم المدرسة قبل الحفظ.",true); return; }
+  const row={form_data:data,school_name:data.f_1_0.trim(),specialist_name:(data.f_2_0||"").trim(),
+    visit_date:data.f_0_2||null,total_score:s.tot,percentage:s.cnt?s.pct:null,rating:s.rating};
+  $("saveBtn").disabled=true; $("saveStatus").textContent="جارٍ الحفظ...";
+  const isNew=!currentVisit;
+  let res=isNew?await sb.from("visits").insert({...row,supervisor_id:currentUser.id}).select().single()
+               :await sb.from("visits").update(row).eq("id",currentVisit.id).select().single();
+  if(res.error){ $("saveBtn").disabled=false; toast("تعذّر الحفظ: "+res.error.message,true); $("saveStatus").textContent=""; return; }
+  currentVisit=res.data;
+  if(pendingFiles.length){ await uploadPending(currentVisit.id);
+    const d2=collectForm(); const r2=await sb.from("visits").update({form_data:d2}).eq("id",currentVisit.id).select().single();
+    if(!r2.error) currentVisit=r2.data; }
+  $("saveBtn").disabled=false; clearDraft();
+  $("visitMeta").textContent="تاريخ أول حفظ: "+fmtDateTime(currentVisit.created_at)+" — "+deadlineInfo(currentVisit).text;
+  $("saveStatus").textContent="تم الحفظ ✓ "+new Date().toLocaleTimeString("ar-OM");
+  toast("حُفظت الزيارة ✓ يمكنك إرسالها بالإيميل للأخصائي من زر «إرسال بالإيميل».");
+  logActivity(isNew?"visit_create":"visit_update",{visit_id:currentVisit.id,school:currentVisit.school_name});
+  updateFormButtons(); updateComparison(); updatePrevRecs();
+  await loadVisits();
+}
+/* تصدير وتقارير */
+function exportRows(){ return visibleVisits().map(v=>{ const d=v.form_data||{};
+  return {"المدرسة":v.school_name,"رمز المدرسة":d.f_1_1||"","الولاية":d.f_1_3||"","الأخصائي":v.specialist_name,
+   "بريد الأخصائي":d.specialist_email||"","المشرف":d.f_0_3||"","العام الدراسي":d.f_0_0||"","رقم الزيارة":d.f_0_1||"",
+   "تاريخ الزيارة":v.visit_date||"","النقاط":v.total_score??"","النسبة %":v.percentage??"","التقييم":v.rating||"",
+   "الحالة":({draft:"مسودة",submitted:"مقدّمة",approved:"معتمدة"}[visitStatus(v)]||""),
+   "التوصية الختامية":d.final_recommendation||"","الزيارة القادمة":d.next_visit_date||"",
+   "التوصيات":(d.recommendations||[]).map(r=>r.text+" ("+r.status+")").join("؛ "),
+   "الأدلة والشواهد":Object.values(d.evidence||{}).join("؛ "),
+   "ملاحظات المشرف":d.f_10_0||"","تاريخ الحفظ":v.created_at}; }); }
+function exportExcel(){ const rows=exportRows(); if(!rows.length){ toast("لا توجد زيارات للتصدير.",true); return; }
+  const ws=XLSX.utils.json_to_sheet(rows),wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,"الزيارات"); XLSX.writeFile(wb,"زيارات-المشرفين.xlsx");
+  toast("صُدّر ملف Excel ✓"); logActivity("export_excel",{count:rows.length}); }
+async function backupJson(){ if(!isAdminUser()) return;
+  const [v,r,p]=await Promise.all([sb.from("visits").select("*"),sb.from("reference_records").select("*"),
+    sb.from("profiles").select("id,email,full_name,role,is_active,team_lead_id,monthly_target,created_at")]);
+  const blob=new Blob([JSON.stringify({exported_at:new Date().toISOString(),visits:v.data||[],reference_records:r.data||[],supervisors:p.data||[]},null,1)],{type:"application/json"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="نسخة-احتياطية-الاستمارة.json"; a.click(); URL.revokeObjectURL(a.href);
+  toast("نُزّلت النسخة الاحتياطية JSON ✓"); logActivity("backup_json",{}); }
+function printSummary(){ renderDashboard(true); show("reportView"); setTimeout(()=>window.print(),150); }
+
+/* ---- لوحة المؤشرات والتنبيهات ---- */
+function bar(label,val,max,suffix){ const pct=max?Math.round(val/max*100):0;
+  return `<div class="barRow"><span>${esc(label)}</span><div class="barTrack"><div class="barFill" style="width:${pct}%"></div></div><b>${val}${suffix||""}</b></div>`; }
+function notifications(){
+  const out=[],now=Date.now();
+  visits.forEach(v=>{ const info=deadlineInfo(v);
+    if(info.mine&&!info.locked&&visitStatus(v)!=="approved"&&new Date(v.created_at).getTime()+5*86400000-now<86400000)
+      out.push("⏰ زيارة "+v.school_name+" ستُقفل خلال أقل من يوم ولم تُعتمد بعد.");
+    (v.form_data?.recommendations||[]).forEach(r=>{ if(r.due&&r.status!=="منجزة"&&new Date(r.due)<new Date(new Date().toDateString()))
+      out.push("📌 توصية متأخرة في "+v.school_name+": "+r.text+" (الموعد "+r.due+")"); });
+    if(v.form_data?.next_visit_date){ const d=new Date(v.form_data.next_visit_date);
+      if(d>=new Date(new Date().toDateString())&&d-now<7*86400000) out.push("🗓️ زيارة متابعة قادمة لـ"+v.school_name+" بتاريخ "+v.form_data.next_visit_date); }
+  });
+  if(isAdminUser()){
+    const pending=profilesAll.filter(p=>!p.is_active);
+    if(pending.length) out.push("👥 حسابات بانتظار التفعيل: "+pending.map(p=>p.email).join("، "));
+    const reqs=unlockRequests.filter(r=>r.status==="pending");
+    if(reqs.length) out.push("🔓 طلبات فتح زيارات بانتظار قرارك: "+reqs.length+" (من قسم إدارة المشرفين)");
+  }
+  return [...new Set(out)].slice(0,12);
+}
+function renderDashboard(forReport){
+  const box=$(forReport?"reportContent":"dashboardContent"); if(!box) return;
+  const list=visits,pcts=list.map(v=>v.percentage).filter(x=>x!=null);
+  const avg=pcts.length?Math.round(pcts.reduce((a,b)=>a+b,0)/pcts.length*10)/10:0;
+  const now=new Date(),monthList=list.filter(v=>{ const d=new Date(v.visit_date||v.created_at);
+    return d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth(); });
+  const ratings=["ممتاز","جيد جدًا","جيد","مقبول","ضعيف"];
+  const secAvg=SECTIONS.map((s,i)=>{ const vals=list.map(v=>sectionPcts(v.form_data)[i]).filter(x=>x!==null);
+    return {name:s[0],avg:vals.length?Math.round(vals.reduce((a,b)=>a+b,0)/vals.length):null}; }).filter(x=>x.avg!==null);
+  const weakest=[...secAvg].sort((a,b)=>a.avg-b.avg).slice(0,4);
+  const target=currentProfile?.monthly_target||0;
+  const myMonth=monthList.filter(v=>v.supervisor_id===currentUser?.id).length;
+  const totalTarget=profilesAll.reduce((a,p)=>a+(p.monthly_target||0),0);
+  const notes=notifications();
+  box.innerHTML=`
+   <div class="statGrid">
+    <div class="stat"><b>${list.length}</b><span>إجمالي الزيارات الظاهرة لك</span></div>
+    <div class="stat"><b>${avg}%</b><span>متوسط النسبة</span></div>
+    <div class="stat"><b>${monthList.length}</b><span>زيارات هذا الشهر</span></div>
+    <div class="stat"><b>${list.filter(v=>visitStatus(v)==="approved").length}</b><span>زيارات معتمدة</span></div>
+    ${target?`<div class="stat"><b>${myMonth}/${target}</b><span>إنجازك الشهري مقابل الهدف</span></div>`:""}
+    ${isAdminUser()&&totalTarget?`<div class="stat"><b>${monthList.length}/${totalTarget}</b><span>إنجاز الفريق مقابل الأهداف</span></div>`:""}
+   </div>
+   ${notes.length?`<div class="alerts"><b>🔔 تنبيهات</b><ul style="margin:6px 0;padding-inline-start:18px">${notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul></div>`:""}
+   <div class="twoCol">
+    <div class="card"><h3>توزيع التقييمات</h3>${ratings.map(r=>bar(r,list.filter(v=>v.rating===r).length,Math.max(1,list.length))).join("")}</div>
+    <div class="card"><h3>أضعف المحاور (متوسط %)</h3>${weakest.length?weakest.map(s=>bar(s.name,s.avg,100,"%")).join(""):'<p class="muted">لا توجد بيانات كافية بعد.</p>'}</div>
+   </div>
+   <div class="card"><h3>آخر الزيارات</h3>${list.slice(0,6).map(v=>`<div class="row"><span style="flex:1">${esc(v.school_name||"—")} — ${esc(v.specialist_name||"")}</span><span>${esc(v.visit_date||"")}</span><b>${v.percentage??"—"}% ${esc(v.rating||"")}</b></div>`).join("")||'<p class="muted">لا توجد زيارات بعد.</p>'}</div>`;
+}
+/* ---- إدارة المشرفين الموسعة ---- */
+async function loadSupervisors(){
+  if(!isAdminUser()) return;
+  $("supervisorsListStatus").textContent="جارٍ التحميل...";
+  const {data,error}=await sb.from("profiles").select("*").order("created_at",{ascending:true});
+  if(error){ $("supervisorsListStatus").textContent="تعذّر تحميل الحسابات: "+error.message; return; }
+  supervisors=data||[]; profilesAll=supervisors;
+  let schoolMap={};
+  try{ const {data:as}=await sb.from("supervisor_schools").select("*");
+    (as||[]).forEach(a=>{ (schoolMap[a.supervisor_id]=schoolMap[a.supervisor_id]||[]).push(a.school_name||a.school_key); }); }catch(_){}
+  $("supervisorsListStatus").textContent="عدد الحسابات: "+supervisors.length+" — الحسابات غير المفعّلة لا تستطيع استخدام النظام.";
+  $("supervisorsTable").classList.remove("hidden");
+  const seniors=supervisors.filter(p=>p.role==="senior"||p.role==="admin");
+  $("supervisorsBody").innerHTML=supervisors.map(pr=>{
+    const self=pr.id===currentUser.id;
+    return `<tr><td>${esc(pr.full_name||"—")}${self?" (أنت)":""}</td><td dir="ltr" style="text-align:left">${esc(pr.email)}</td>
+     <td><select id="role_${pr.id}" ${self?"disabled":""}>${["supervisor","senior","admin"].map(r=>`<option value="${r}" ${pr.role===r?"selected":""}>${roleName(r)}</option>`).join("")}</select></td>
+     <td>${pr.is_active?"✅ نشط":"⛔ موقوف/غير مفعّل"}</td>
+     <td><select id="lead_${pr.id}" ${self?"disabled":""}><option value="">— بلا مشرف أول —</option>
+       ${seniors.filter(s=>s.id!==pr.id).map(s=>`<option value="${s.id}" ${pr.team_lead_id===s.id?"selected":""}>${esc(s.full_name||s.email)}</option>`).join("")}</select></td>
+     <td><input id="target_${pr.id}" type="number" min="0" style="width:64px" value="${pr.monthly_target??""}" placeholder="هدف"></td>
+     <td><input id="schools_${pr.id}" style="min-width:150px" value="${esc((schoolMap[pr.id]||[]).join("، "))}" placeholder="مدارس مسندة (افصل بفاصلة)"></td>
+     <td><div style="display:flex;gap:5px;flex-wrap:wrap">
+       <button type="button" class="secondary" onclick="saveSupervisorRow('${pr.id}')">حفظ</button>
+       ${self?"":`<button type="button" class="ghost" onclick="toggleSupervisor('${pr.id}')">${pr.is_active?"إيقاف":"تفعيل"}</button>`}
+     </div></td></tr>`;
+  }).join("");
+  await loadUnlockRequests();
+}
+async function saveSupervisorRow(id){
+  const pr=supervisors.find(x=>x.id===id); if(!pr) return;
+  if(id===currentUser.id&&$("role_"+id).value!=="admin"){ toast("لا يمكنك تخفيض دورك بنفسك.",true); return; }
+  const patch={role:$("role_"+id).value,team_lead_id:$("lead_"+id).value||null,
+    monthly_target:$("target_"+id).value?parseInt($("target_"+id).value,10):null};
+  let {error}=await sb.from("profiles").update(patch).eq("id",id);
+  if(error){ toast("تعذّر الحفظ: "+error.message+" (تأكد من تشغيل ملف SQL الشامل)",true); return; }
+  const names=$("schools_"+id).value.split(/[،,]/).map(s=>s.trim()).filter(Boolean);
+  try{
+    await sb.from("supervisor_schools").delete().eq("supervisor_id",id);
+    if(names.length) await sb.from("supervisor_schools").insert(names.map(n=>({supervisor_id:id,school_key:n,school_name:n})));
+  }catch(e){ toast("حُفظ الدور، لكن تعذّر حفظ المدارس المسندة.",true); }
+  toast("حُفظت بيانات "+pr.email+" ✓"); logActivity("supervisor_update",{email:pr.email,role:patch.role});
+  await loadSupervisors();
+}
+async function toggleSupervisor(id){ const pr=supervisors.find(x=>x.id===id); if(!pr||id===currentUser.id) return;
+  if(!confirm((pr.is_active?"إيقاف":"تفعيل")+" حساب "+pr.email+"؟")) return;
+  const {error}=await sb.from("profiles").update({is_active:!pr.is_active}).eq("id",id);
+  if(error){ toast("تعذّر التنفيذ: "+error.message,true); return; }
+  toast(pr.is_active?"أُوقف الحساب ✓":"فُعّل الحساب ✓");
+  logActivity(pr.is_active?"supervisor_disable":"supervisor_enable",{email:pr.email});
+  await loadSupervisors(); }
+async function loadUnlockRequests(){
+  const box=$("unlockList"); if(!box) return;
+  try{ const {data,error}=await sb.from("unlock_requests").select("*").eq("status","pending").order("created_at");
+    if(error) throw error; unlockRequests=data||[];
+  }catch(_){ unlockRequests=[]; box.innerHTML='<p class="muted">طلبات الفتح غير متاحة بعد (شغّل ملف SQL الشامل).</p>'; return; }
+  box.innerHTML=unlockRequests.length?unlockRequests.map(r=>{
+    const v=visits.find(x=>x.id===r.visit_id),p=profilesAll.find(x=>x.id===r.requested_by);
+    return `<div class="row"><span style="flex:1">🔓 ${esc(v?.school_name||"زيارة")} — طلب من ${esc(p?.full_name||p?.email||"")} — السبب: ${esc(r.reason)}</span>
+     <button type="button" class="secondary" onclick="decideUnlock('${r.id}',true)">موافقة (فتح 24 ساعة)</button>
+     <button type="button" class="danger" onclick="decideUnlock('${r.id}',false)">رفض</button></div>`; }).join("")
+   :'<p class="muted">لا توجد طلبات فتح بانتظار القرار.</p>';
+}
+async function decideUnlock(id,approve){ const r=unlockRequests.find(x=>x.id===id); if(!r) return;
+  if(approve){ const until=new Date(Date.now()+24*3600000).toISOString();
+    const {error}=await sb.from("visits").update({unlock_until:until,status:"submitted"}).eq("id",r.visit_id);
+    if(error){ toast("تعذّر فتح الزيارة: "+error.message,true); return; } }
+  const {error}=await sb.from("unlock_requests").update({status:approve?"approved":"rejected",decided_by:currentUser.id,decided_at:new Date().toISOString()}).eq("id",id);
+  if(error){ toast("تعذّر تحديث الطلب: "+error.message,true); return; }
+  toast(approve?"فُتحت الزيارة 24 ساعة ✓":"رُفض الطلب."); logActivity("unlock_decide",{request:id,approve});
+  await loadVisits(); await loadUnlockRequests(); }
+/* سجل النشاط */
+async function loadActivity(){ const body=$("activityBody"); if(!body) return;
+  $("activityStatus").textContent="جارٍ التحميل...";
+  const {data,error}=await sb.from("activity_log").select("*").order("created_at",{ascending:false}).limit(200);
+  if(error){ $("activityStatus").textContent="سجل النشاط غير متاح بعد (شغّل ملف SQL الشامل): "+error.message; return; }
+  const names={visit_create:"إنشاء زيارة",visit_update:"تعديل زيارة",visit_delete:"حذف زيارة",visit_approve:"اعتماد زيارة",
+   supervisor_add:"إضافة مشرف",supervisor_enable:"تفعيل مشرف",supervisor_disable:"إيقاف مشرف",supervisor_update:"تحديث مشرف",
+   import:"استيراد بيانات",email_visit:"إرسال إيميل",unlock_request:"طلب فتح",unlock_decide:"قرار فتح",
+   export_excel:"تصدير Excel",backup_json:"نسخة احتياطية",reference_update:"تعديل سجل أساسي",reference_delete:"حذف سجل أساسي"};
+  $("activityStatus").textContent="آخر "+(data||[]).length+" نشاطًا";
+  body.innerHTML=(data||[]).map(a=>{ const p=profilesAll.find(x=>x.id===a.user_id);
+    return `<tr><td>${fmtDateTime(a.created_at)}</td><td>${esc(p?.full_name||p?.email||"")}</td><td>${esc(names[a.action]||a.action)}</td><td>${esc(JSON.stringify(a.details||{}))}</td></tr>`; }).join("");
+}
+/* تهيئة موسعة */
+async function afterLogin(user){
+  currentUser=user;
+  const {data:profile}=await sb.from("profiles").select("*").eq("id",user.id).single();
+  currentProfile=profile||null;
+  const isAdmin=profile?.role==="admin";
+  $("userInfo").textContent=(profile?.full_name||user.email)+" — "+roleName(profile?.role)+(isAdmin?" (يرى كل الزيارات)":profile?.role==="senior"?" (يرى زيارات فريقه)":" (يرى زياراته فقط)");
+  if(profile&&!profile.is_active) $("userInfo").textContent+=" — ⚠️ حسابك غير مفعّل بعد، تواصل مع مدير النظام";
+  ["navImport","navSupervisors","navReference"].forEach(id=>$(id).classList.toggle("hidden",!isAdmin));
+  $("backupBtn").classList.toggle("hidden",!isAdmin);
+  $("loginView").classList.add("hidden"); $("appView").classList.remove("hidden");
+  show("dashboardView");
+  await Promise.all([loadVisits(),loadReference()]);
+  if(isAdmin){ try{ const {data}=await sb.from("unlock_requests").select("*").eq("status","pending"); unlockRequests=data||[]; }catch(_){} renderDashboard(); }
+}
+
+/* ربط الحزمة الاحترافية */
+$("navDashboard").onclick=()=>{ show("dashboardView"); renderDashboard(); };
+$("navReference").onclick=()=>{ show("referenceView"); renderReferenceAdmin(); };
+$("navActivity").onclick=()=>{ show("activityView"); loadActivity(); };
+$("exportExcelBtn").onclick=exportExcel;
+$("backupBtn").onclick=backupJson;
+$("summaryPrintBtn").onclick=printSummary;
+$("templateBtn").onclick=downloadTemplate; $("templateBtn2").onclick=downloadTemplate;
+$("refSearch").addEventListener("input",renderReferenceAdmin);
+["filterSupervisor","filterSchool","filterWilayat","filterYear","filterRating","filterLock","filterFrom","filterTo","sortBy"].forEach(id=>{
+  $(id).addEventListener("change",()=>{ regPage=1; renderVisits(); }); });
+$("searchBox").addEventListener("input",()=>{ regPage=1; });
+$("prevPageBtn").onclick=()=>{ if(regPage>1){regPage--; renderVisits();} };
+$("nextPageBtn").onclick=()=>{ regPage++; renderVisits(); };
+$("emailBtn").onclick=()=>emailVisit();
+$("copySummaryBtn").onclick=()=>copySummary();
+$("copyTemplateBtn").onclick=()=>{ if(currentVisit) copyAsTemplate(currentVisit); };
+$("approveBtn").onclick=()=>approveVisit(currentVisit);
+$("unlockReqBtn").onclick=()=>requestUnlock(currentVisit);
+document.addEventListener("change",e=>{ if(e.target.id==="attachInput"){
+  const files=[...e.target.files];
+  for(const f of files){ if(f.size>10*1024*1024){ toast("الملف "+f.name+" أكبر من 10MB.",true); continue; } pendingFiles.push(f); }
+  e.target.value=""; renderAttachments(); formDirty=true;
+  toast(currentVisit?"ستُرفع المرفقات عند حفظ الزيارة.":"ستُرفع المرفقات بعد أول حفظ للزيارة."); }});
+document.addEventListener("input",e=>{ if(e.target.closest("#formFields")){ formDirty=true; saveDraft();
+  if(e.target.id==="f_1_0"||e.target.id==="f_2_0"){ updateComparison(); updatePrevRecs(); } }});
+/* الوضع الليلي */
+function applyTheme(t){ document.documentElement.dataset.theme=t; $("themeBtn").textContent=t==="dark"?"☀️":"🌙";
+  try{ localStorage.setItem("theme",t); }catch(_){} }
+applyTheme(localStorage.getItem("theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));
+$("themeBtn").onclick=()=>applyTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
+if("serviceWorker" in navigator&&location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(()=>{});
+buildForm(); renderRecs([]); initSig("sigCanvas1","sig1"); initSig("sigCanvas2","sig2"); drawSigImages(); recalc();
 sb.auth.getSession().then(({data})=>{ if(data.session?.user) afterLogin(data.session.user); });
 </script>
 </body>

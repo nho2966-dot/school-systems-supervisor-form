@@ -167,3 +167,212 @@ grant select, insert, update, delete on public.visits to authenticated;
 -- بعد تسجيل ناصر أول مرة، يُرقّى حسابه إلى مدير بتنفيذ السطر التالي مرة واحدة
 -- مع استبدال البريد ببريده الفعلي (لا يُنفذ كما هو):
 -- update public.profiles set role = 'admin' where email = 'ADMIN_EMAIL_HERE';
+
+-- ========== الحزمة الاحترافية: صلاحيات متدرجة واعتماد ونشاط ومرفقات ==========
+-- ========== 1) profiles: أدوار متدرجة وفريق وهدف شهري ==========
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles add constraint profiles_role_check
+  check (role in ('admin', 'senior', 'supervisor'));
+alter table public.profiles add column if not exists team_lead_id uuid references public.profiles (id) on delete set null;
+alter table public.profiles add column if not exists monthly_target integer check (monthly_target is null or monthly_target >= 0);
+-- الحسابات الجديدة غير مفعّلة حتى يفعّلها المدير (أمان التسجيل العام)
+alter table public.profiles alter column is_active set default false;
+
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, email, full_name, role, is_active)
+  values (new.id, new.email, coalesce(new.raw_user_meta_data->>'full_name', ''), 'supervisor', false)
+  on conflict (id) do nothing;
+  return new;
+end; $$;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- دوال مساعدة للصلاحيات
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles
+    where id = auth.uid() and role = 'admin' and is_active); $$;
+create or replace function public.is_active_user() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles
+    where id = auth.uid() and is_active); $$;
+-- هل المستخدم الحالي مشرف أول نشط على صاحب هذه الزيارة؟
+create or replace function public.is_team_lead_of(owner uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.profiles me
+    join public.profiles member on member.team_lead_id = me.id
+    where me.id = auth.uid() and me.role = 'senior' and me.is_active
+      and member.id = owner); $$;
+
+-- profiles: نفسه، أو المدير، أو مشرفه الأول
+drop policy if exists profiles_select on public.profiles;
+create policy profiles_select on public.profiles for select using (
+  id = auth.uid() or public.is_admin() or public.is_team_lead_of(id));
+drop policy if exists profiles_admin_write on public.profiles;
+create policy profiles_admin_write on public.profiles for all
+  using (public.is_admin()) with check (public.is_admin());
+
+-- ========== 2) visits: اعتماد وقفل وفتح استثنائي ==========
+alter table public.visits add column if not exists status text not null default 'draft'
+  check (status in ('draft', 'submitted', 'approved'));
+alter table public.visits add column if not exists approved_by uuid references public.profiles (id);
+alter table public.visits add column if not exists approved_at timestamptz;
+alter table public.visits add column if not exists admin_comment text;
+alter table public.visits add column if not exists unlock_until timestamptz;
+
+-- حارس التحديث: لا تغيير للمالك/تاريخ الحفظ، والمدير (غير المالك) يغيّر
+-- فقط الاعتماد والتعليق والفتح الاستثنائي، لا محتوى الزيارة
+create or replace function public.guard_visit_update() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  new.supervisor_id := old.supervisor_id;
+  new.created_at := old.created_at;
+  new.updated_at := now();
+  if auth.uid() is not null and auth.uid() <> old.supervisor_id then
+    new.form_data := old.form_data;
+    new.school_name := old.school_name;
+    new.specialist_name := old.specialist_name;
+    new.visit_date := old.visit_date;
+    new.total_score := old.total_score;
+    new.percentage := old.percentage;
+    new.rating := old.rating;
+  end if;
+  return new;
+end; $$;
+drop trigger if exists visits_guard_update on public.visits;
+create trigger visits_guard_update before update on public.visits
+  for each row execute function public.guard_visit_update();
+
+-- القراءة: المدير الكل، المشرف زياراته إن كان نشطًا، المشرف الأول فريقه قراءة فقط
+drop policy if exists visits_select on public.visits;
+create policy visits_select on public.visits for select using (
+  public.is_admin()
+  or (supervisor_id = auth.uid() and public.is_active_user())
+  or public.is_team_lead_of(supervisor_id));
+drop policy if exists visits_insert on public.visits;
+create policy visits_insert on public.visits for insert
+  with check (supervisor_id = auth.uid() and public.is_active_user());
+-- التعديل لصاحبها النشط: خلال 5 أيام وغير معتمدة، أو أثناء فتح استثنائي سارٍ
+drop policy if exists visits_update on public.visits;
+create policy visits_update on public.visits for update
+  using (supervisor_id = auth.uid() and public.is_active_user() and (
+    (status <> 'approved' and created_at > now() - interval '5 days')
+    or (unlock_until is not null and unlock_until > now())))
+  with check (supervisor_id = auth.uid() and public.is_active_user());
+-- المدير: اعتماد/تعليق/فتح فقط (الحارس أعلاه يمنع تغيير المحتوى)
+drop policy if exists visits_admin_update on public.visits;
+create policy visits_admin_update on public.visits for update
+  using (public.is_admin()) with check (public.is_admin());
+drop policy if exists visits_delete on public.visits;
+create policy visits_delete on public.visits for delete
+  using (supervisor_id = auth.uid() and public.is_active_user()
+    and status <> 'approved' and created_at > now() - interval '5 days');
+
+-- البيانات الأساسية: قراءة للنشطين، كتابة للمدير
+drop policy if exists reference_select on public.reference_records;
+create policy reference_select on public.reference_records for select
+  using (public.is_active_user());
+drop policy if exists reference_admin_write on public.reference_records;
+create policy reference_admin_write on public.reference_records for all
+  using (public.is_admin()) with check (public.is_admin());
+
+-- ========== 3) مدارس مسندة لكل مشرف ==========
+create table if not exists public.supervisor_schools (
+  supervisor_id uuid not null references public.profiles (id) on delete cascade,
+  school_key text not null,
+  school_name text not null default '',
+  created_at timestamptz not null default now(),
+  primary key (supervisor_id, school_key)
+);
+alter table public.supervisor_schools enable row level security;
+drop policy if exists sup_schools_select on public.supervisor_schools;
+create policy sup_schools_select on public.supervisor_schools for select using (
+  public.is_admin() or supervisor_id = auth.uid() or public.is_team_lead_of(supervisor_id));
+drop policy if exists sup_schools_admin_write on public.supervisor_schools;
+create policy sup_schools_admin_write on public.supervisor_schools for all
+  using (public.is_admin()) with check (public.is_admin());
+grant select, insert, update, delete on public.supervisor_schools to authenticated;
+
+-- ========== 4) طلبات فتح الزيارات المقفلة ==========
+create table if not exists public.unlock_requests (
+  id uuid primary key default gen_random_uuid(),
+  visit_id uuid not null references public.visits (id) on delete cascade,
+  requested_by uuid not null default auth.uid() references public.profiles (id),
+  reason text not null,
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  decided_by uuid references public.profiles (id),
+  decided_at timestamptz,
+  created_at timestamptz not null default now()
+);
+alter table public.unlock_requests enable row level security;
+drop policy if exists unlock_select on public.unlock_requests;
+create policy unlock_select on public.unlock_requests for select using (
+  public.is_admin() or requested_by = auth.uid());
+drop policy if exists unlock_insert on public.unlock_requests;
+create policy unlock_insert on public.unlock_requests for insert with check (
+  requested_by = auth.uid() and public.is_active_user()
+  and exists (select 1 from public.visits v
+    where v.id = visit_id and v.supervisor_id = auth.uid()));
+drop policy if exists unlock_admin_update on public.unlock_requests;
+create policy unlock_admin_update on public.unlock_requests for update
+  using (public.is_admin()) with check (public.is_admin());
+grant select, insert, update on public.unlock_requests to authenticated;
+
+-- ========== 5) سجل النشاط ==========
+create table if not exists public.activity_log (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references public.profiles (id),
+  action text not null,
+  details jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists activity_log_created_idx on public.activity_log (created_at desc);
+alter table public.activity_log enable row level security;
+drop policy if exists activity_insert on public.activity_log;
+create policy activity_insert on public.activity_log for insert
+  with check (user_id = auth.uid() and public.is_active_user());
+drop policy if exists activity_select on public.activity_log;
+create policy activity_select on public.activity_log for select using (
+  public.is_admin() or user_id = auth.uid());
+grant select, insert on public.activity_log to authenticated;
+
+-- ========== 6) مخزن مرفقات الشواهد (خاص) ==========
+-- المسار: <visit_id>/<اسم الملف> — القراءة للمالك والمدير والمشرف الأول،
+-- والرفع/الحذف لصاحب الزيارة النشط ضمن مهلة التعديل أو الفتح الاستثنائي
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('visit-evidence', 'visit-evidence', false, 10485760,
+  array['image/png','image/jpeg','image/webp','image/gif','application/pdf'])
+on conflict (id) do update set public = false,
+  file_size_limit = 10485760,
+  allowed_mime_types = array['image/png','image/jpeg','image/webp','image/gif','application/pdf'];
+
+drop policy if exists evidence_select on storage.objects;
+create policy evidence_select on storage.objects for select using (
+  bucket_id = 'visit-evidence' and exists (
+    select 1 from public.visits v
+    where v.id::text = (storage.foldername(name))[1]
+      and (public.is_admin() or v.supervisor_id = auth.uid()
+           or public.is_team_lead_of(v.supervisor_id))));
+drop policy if exists evidence_insert on storage.objects;
+create policy evidence_insert on storage.objects for insert with check (
+  bucket_id = 'visit-evidence' and public.is_active_user() and exists (
+    select 1 from public.visits v
+    where v.id::text = (storage.foldername(name))[1]
+      and v.supervisor_id = auth.uid()
+      and ((v.status <> 'approved' and v.created_at > now() - interval '5 days')
+           or (v.unlock_until is not null and v.unlock_until > now()))));
+drop policy if exists evidence_delete on storage.objects;
+create policy evidence_delete on storage.objects for delete using (
+  bucket_id = 'visit-evidence' and public.is_active_user() and exists (
+    select 1 from public.visits v
+    where v.id::text = (storage.foldername(name))[1]
+      and v.supervisor_id = auth.uid()
+      and ((v.status <> 'approved' and v.created_at > now() - interval '5 days')
+           or (v.unlock_until is not null and v.unlock_until > now()))));
+
+-- بعد إنشاء حساب المدير، رقِّه مرة واحدة (مع بريده الفعلي):
+-- update public.profiles set role = 'admin', is_active = true where email = 'ADMIN_EMAIL_HERE';
