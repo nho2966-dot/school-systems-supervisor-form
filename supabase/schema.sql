@@ -1150,3 +1150,86 @@ select 'visit_plans' as table_name, count(*) as policies from pg_policies
 union all
 select 'visit_plan_items', count(*) from pg_policies
   where schemaname = 'public' and tablename = 'visit_plan_items';
+
+
+-- ===== الإرسال الآلي PDF بالبريد (step18) =====
+-- الخطوة 18: الإرسال الآلي لاستمارة الزيارة PDF بالبريد للأخصائي بعد انتهاء السماحية
+-- آمن لإعادة التشغيل. يُشغَّل مرة واحدة في Supabase ← SQL Editor ← New query ← Run
+-- (بعد step14 وstep17 اللذين شغّلهما ناصر بنجاح). لا أسرار في هذا الملف.
+-- قبل الجدولة: ضع سرّين بنفسك ولا ترسلهما في المحادثة:
+--   1) Edge Functions ← Secrets: ‏RESEND_API_KEY وCRON_SECRET (قيمة عشوائية طويلة تختارها)
+--   2) SQL Editor: شغّل سطر Vault في دليل الإعداد بنفس قيمة CRON_SECRET
+
+-- 1) أعمدة حالة إرسال التقرير في الزيارة
+alter table public.visits add column if not exists report_pdf_path text;
+alter table public.visits add column if not exists report_pdf_updated_at timestamptz;
+alter table public.visits add column if not exists report_email_to text;
+alter table public.visits add column if not exists report_email_status text not null default 'pending';
+alter table public.visits add column if not exists report_email_sent_at timestamptz;
+alter table public.visits add column if not exists report_email_attempts int not null default 0;
+alter table public.visits add column if not exists report_email_error text;
+alter table public.visits add column if not exists report_email_next_retry_at timestamptz;
+alter table public.visits add column if not exists report_email_resend_id text;
+do $$ begin
+  alter table public.visits add constraint visits_report_email_status_check
+    check (report_email_status in ('pending','sending','sent','failed'));
+exception when duplicate_object then null; end $$;
+create index if not exists visits_report_email_idx
+  on public.visits (report_email_status, report_email_next_retry_at)
+  where deleted_at is null and report_pdf_path is not null;
+
+-- 2) Bucket خاص لتقارير PDF (المسار: <supervisor_id>/<visit_id>.pdf)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('visit-reports', 'visit-reports', false, 10485760, array['application/pdf'])
+on conflict (id) do update
+  set public = false, file_size_limit = 10485760,
+      allowed_mime_types = array['application/pdf'];
+
+drop policy if exists visit_reports_owner_insert on storage.objects;
+create policy visit_reports_owner_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'visit-reports' and public.is_active_user()
+    and (public.is_admin() or (storage.foldername(name))[1] = auth.uid()::text));
+drop policy if exists visit_reports_owner_update on storage.objects;
+create policy visit_reports_owner_update on storage.objects for update to authenticated
+  using (bucket_id = 'visit-reports' and public.is_active_user()
+    and (public.is_admin() or (storage.foldername(name))[1] = auth.uid()::text))
+  with check (bucket_id = 'visit-reports' and public.is_active_user()
+    and (public.is_admin() or (storage.foldername(name))[1] = auth.uid()::text));
+drop policy if exists visit_reports_owner_select on storage.objects;
+create policy visit_reports_owner_select on storage.objects for select to authenticated
+  using (bucket_id = 'visit-reports' and public.is_active_user()
+    and (public.is_admin() or (storage.foldername(name))[1] = auth.uid()::text));
+drop policy if exists visit_reports_owner_delete on storage.objects;
+create policy visit_reports_owner_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'visit-reports' and public.is_admin());
+
+-- 3) الجدولة: pg_cron يستدعي Edge Function كل 15 دقيقة عبر pg_net
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+do $$
+declare
+  v_secret text;
+  v_url text := 'https://krfpzytyjxwyaulplrrx.supabase.co/functions/v1/send-visit-reports';
+begin
+  select decrypted_secret into v_secret
+    from vault.decrypted_secrets where name = 'auto_email_cron_secret' limit 1;
+  if v_secret is null then
+    raise notice 'لم يُجدول الإرسال بعد: أنشئ سر Vault باسم auto_email_cron_secret بنفس قيمة CRON_SECRET ثم أعد تشغيل هذا الملف.';
+    return;
+  end if;
+  perform cron.unschedule('send-visit-reports')
+    where exists (select 1 from cron.job where jobname = 'send-visit-reports');
+  perform cron.schedule('send-visit-reports', '*/15 * * * *', format(
+    $job$select net.http_post(
+      url := %L,
+      headers := jsonb_build_object('Content-Type','application/json','x-cron-secret',%L),
+      body := '{}'::jsonb)$job$, v_url, v_secret));
+  raise notice 'جُدول الإرسال الآلي كل 15 دقيقة ✓';
+end $$;
+
+-- تحقق: أعمدة الحالة والـBucket والجدولة
+select column_name from information_schema.columns
+ where table_schema = 'public' and table_name = 'visits'
+   and column_name like 'report_%' order by column_name;
+select id, public from storage.buckets where id = 'visit-reports';
+select jobname, schedule, active from cron.job where jobname = 'send-visit-reports';

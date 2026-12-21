@@ -707,7 +707,7 @@ const REASON_CATS=["نقص أجهزة/بنية","ضعف شبكة/إنترنت","
 function needsReason(kind,val){ return (kind==="duty"&&(val==="جزئيًا"||val==="لا"))||(kind==="check"&&val==="لا"); }
 function reasonText(r){ if(!r) return ""; return [r.cat,r.text].filter(x=>String(x||"").trim()).join(" — "); }
 function itemReason(data,si,ii){ return data?.item_reasons?.[si+"_"+ii]||null; }
-const APP_VERSION="2026.12.21-20";
+const APP_VERSION="2026.12.21-21";
 const DEFAULT_SECTIONS=JSON.parse(JSON.stringify(SECTIONS));
 const DEFAULT_PRIVATE_SECTIONS=JSON.parse(JSON.stringify(PRIVATE_SECTIONS));
 let currentVisitType="specialist";
@@ -732,7 +732,10 @@ function schoolTypeByName(name){ const r=referenceRecords.find(x=>x.kind==="scho
 const DEFAULT_CONFIG={sections:null,sectionsPrivate:null,
  settings:{graceDays:5,unlockHours:24,thresholds:{excellent:90,veryGood:80,good:70,acceptable:60},
   features:{attachments:true,signature:true,specialistEmail:true,sharePdf:true},
-  announcement:"",maintenance:false,maintenanceMsg:"النظام في صيانة مؤقتة، حاول لاحقًا."},
+  announcement:"",maintenance:false,maintenanceMsg:"النظام في صيانة مؤقتة، حاول لاحقًا.",
+  autoEmail:{enabled:true,
+   subject:"استمارة زيارة أخصائي الأنظمة المدرسية — {school}",
+   body:"السلام عليكم {specialist}،\n\nمرفق لكم تقرير زيارة أخصائي الأنظمة المدرسية لمدرسة {school} بتاريخ {date}، بعد انتهاء فترة السماحية للتعديل عليها.\nالنتيجة: {rating} ({percentage}%).\n\nمع تحيات المشرف {supervisor}"}},
  appearance:{font:"Tahoma",primary:"#0b3d5c",accent:"#1a7f64",bg:"#f4f6f8",fontSize:16,density:"normal",showHeader:true,darkDefault:false},
  required:{"f_0_0":true,"f_0_2":true,"f_0_3":true,"f_1_0":true,"f_1_3":true,"f_1_4":true,"f_2_0":true,"f_2_1":true},
  lists:{wilayats:null,awarenessPrograms:[],noteTemplates:null}};
@@ -2339,6 +2342,62 @@ async function generateVisitPdf(v,filter){
     return pdf.output("blob");
   } finally { wrap.remove(); }
 }
+
+/* ---- الإرسال الآلي PDF بالبريد بعد انتهاء السماحية ---- */
+function specialistEmailOf(v){ return String(v?.report_email_to||v?.form_data?.specialist_email||v?.form_data?.f_2_3||"").trim(); }
+function autoEmailDueAt(v){ const grace=new Date(v.created_at).getTime()+APP_CONFIG.settings.graceDays*86400000;
+  const unlock=v.unlock_until?new Date(v.unlock_until).getTime():0;
+  if(visitStatus(v)==="approved"&&unlock<=Date.now()) return v.approved_at?new Date(v.approved_at).getTime():grace;
+  return Math.max(grace,unlock); }
+function reportEmailBadge(v){ if(!APP_CONFIG.settings.autoEmail?.enabled) return "";
+  const st=v.report_email_status||"pending",email=specialistEmailOf(v);
+  if(st==="sent") return '<br><span class="muted">📧 أُرسل PDF للأخصائي '+(v.report_email_sent_at?fmtDateTime(v.report_email_sent_at):"")+'</span>';
+  if(!email) return '<br><span class="muted">📧 لا بريد للأخصائي — لن يُرسل آليًا</span>';
+  if(!v.report_pdf_path) return '<br><span class="muted">📧 بلا PDF محفوظ — افتح الزيارة وأعد حفظها أو ولّده جماعيًا من الإعدادات</span>';
+  if(st==="failed") return '<br><span style="color:#b91c1c;font-weight:700">📧 فشل الإرسال الآلي — ستتم إعادة المحاولة</span>';
+  return '<br><span class="muted">📧 سيُرسل PDF آليًا بعد '+fmtDateTime(new Date(autoEmailDueAt(v)).toISOString())+'</span>'; }
+async function uploadVisitReportPdf(v){
+  if(!v?.id||!APP_CONFIG.settings.autoEmail?.enabled) return false;
+  const email=specialistEmailOf(v);
+  try{
+    const blob=await generateVisitPdf(v);
+    const path=v.supervisor_id+"/"+v.id+".pdf";
+    const up=await sb.storage.from("visit-reports").upload(path,blob,{contentType:"application/pdf",upsert:true});
+    if(up.error) throw up.error;
+    const patch={report_pdf_path:path,report_email_to:email||null,report_pdf_updated_at:new Date().toISOString(),
+      report_email_status:"pending",report_email_attempts:0,report_email_error:null,report_email_next_retry_at:null};
+    const {data,error}=await sb.from("visits").update(patch).eq("id",v.id).select().single();
+    if(error) throw error;
+    Object.assign(v,data); return true;
+  }catch(e){ console.error(e);
+    toast("حُفظت الزيارة، لكن تعذّر حفظ PDF للإرسال الآلي: "+e.message+" — تأكد من تشغيل step18-auto-email.sql في Supabase.",true);
+    return false; }
+}
+async function generateMissingReportPdfs(){
+  const list=visits.filter(v=>!v.deleted_at&&!v.report_pdf_path&&specialistEmailOf(v));
+  if(!list.length){ toast("لا زيارات بلا PDF محفوظ ولها بريد أخصائي ✓"); return; }
+  if(!confirm("توليد وحفظ PDF لعدد "+list.length+" زيارة سابقة بلا PDF؟ قد يستغرق وقتًا بحسب العدد.")) return;
+  let ok=0,fail=0;
+  for(const v of list){ toast("⏳ توليد PDF: "+(ok+fail+1)+" من "+list.length+" — "+(v.school_name||""));
+    (await uploadVisitReportPdf(v))?ok++:fail++; }
+  toast("انتهى توليد PDF الجماعي: نجح "+ok+(fail?"، فشل "+fail:"")+" ✓",!!fail);
+  await loadVisits(); renderSettings(); }
+async function invokeAutoEmail(payload){
+  const {data,error}=await sb.functions.invoke("send-visit-reports",{body:payload||{}});
+  if(error) throw new Error(error.message||"تعذّر استدعاء دالة الإرسال — تأكد من نشر Edge Function");
+  return data; }
+async function testAutoEmail(){ const to=prompt("بريد الاختبار (يُرسل إليه بريد تجريبي بلا مرفق):",currentUser?.email||"");
+  if(!to) return;
+  try{ const r=await invokeAutoEmail({test:true,to:to.trim()});
+    toast(r?.ok?"أُرسل بريد الاختبار ✓ تحقق من صندوق الوارد":"تعذّر الاختبار: "+(r?.error||"رد غير متوقع"),!r?.ok);
+  }catch(e){ toast("تعذّر الاختبار: "+e.message,true); } }
+async function sendAutoEmailNow(visitId){
+  try{ toast("⏳ جارٍ فحص الزيارات المستحقة وإرسالها...");
+    const r=await invokeAutoEmail(visitId?{visit_id:visitId,force:true}:{});
+    toast("الإرسال الآلي: أُرسل "+(r?.sent||0)+"، فشل "+(r?.failed||0)+"، غير مستحق بعد "+(r?.skipped||0),!!r?.failed);
+    await loadVisits(); if($("registryView")&&!$("registryView").classList.contains("hidden")) renderVisits();
+  }catch(e){ toast("تعذّر الإرسال الآن: "+e.message,true); } }
+
 function downloadBlob(blob,name){ const a=document.createElement("a");
   a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click();
   setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },4000); }
@@ -2595,13 +2654,14 @@ function renderVisits(){
     return `<tr><td>${esc(v.school_name||"—")}</td><td>${esc(schoolTypeOfVisit(v))}</td><td>${esc(visitTypeLabel(visitTypeOf(v)))}</td><td>${esc(v.specialist_name||"—")}</td><td>${esc(visitSupervisorName(v)||"—")}</td>
      <td>${esc(v.form_data?.f_0_1||"—")}</td>
      <td>${esc(v.visit_date||"—")}</td><td>${esc(v.rating||"—")}${v.percentage!=null?" ("+v.percentage+"%)":""}</td>
-     <td>${fmtDateTime(v.created_at)}</td><td${info.warn?' style="color:#b45309;font-weight:700"':""}>${esc(info.text)}<br><span class="muted">${({draft:"مسودة",submitted:"مقدّمة",approved:"معتمدة ✓"}[visitStatus(v)]||"")}</span></td>
+     <td>${fmtDateTime(v.created_at)}</td><td${info.warn?' style="color:#b45309;font-weight:700"':""}>${esc(info.text)}<br><span class="muted">${({draft:"مسودة",submitted:"مقدّمة",approved:"معتمدة ✓"}[visitStatus(v)]||"")}</span>${reportEmailBadge(v)}</td>
      <td>${esc(lastOpText(v.id))}</td>
      <td class="no-print"><div style="display:flex;gap:5px;flex-wrap:wrap">
       <button type="button" class="secondary" data-open="${v.id}">${editable?"فتح/تعديل":"فتح"}</button>
       <button type="button" class="ghost" data-copy="${v.id}">نسخ كقالب</button>
       <button type="button" class="ghost" data-email="${v.id}">📧 إيميل</button>
       <button type="button" class="ghost" data-sharepdf="${v.id}">📤 مشاركة PDF</button>
+      ${isAdminUser()&&v.report_pdf_path&&specialistEmailOf(v)&&(v.report_email_status||"pending")!=="sent"?`<button type="button" class="ghost" data-sendnow="${v.id}">📧 إرسال الآن</button>`:""}
       ${hasPerm("approve")&&visitStatus(v)!=="approved"?`<button type="button" class="ghost" data-approve="${v.id}">اعتماد</button>`:""}
       ${hasPerm("unapprove")&&visitStatus(v)==="approved"?`<button type="button" class="ghost" data-unapprove="${v.id}">↩️ إلغاء الاعتماد</button>`:""}
       ${info.locked&&info.mine?`<button type="button" class="ghost" data-unlock="${v.id}">طلب فتح</button>`:""}
@@ -2610,6 +2670,7 @@ function renderVisits(){
   }).join("");
   const bind=(attr,fn)=>document.querySelectorAll("["+attr+"]").forEach(b=>b.onclick=()=>fn(visits.find(v=>v.id===b.getAttribute(attr))));
   bind("data-open",openVisit); bind("data-copy",copyAsTemplate); bind("data-email",emailVisit); bind("data-sharepdf",shareVisitPdf);
+  bind("data-sendnow",v=>sendAutoEmailNow(v.id));
   bind("data-approve",approveVisit); bind("data-unapprove",unapproveVisit); bind("data-unlock",requestUnlock);
   document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>deleteVisit(b.dataset.del));
 }
@@ -2702,6 +2763,7 @@ async function saveVisit(){
   await logActivity(isNew?"visit_create":"visit_update",{visit_id:currentVisit.id,school:currentVisit.school_name,specialist:currentVisit.specialist_name,visit_date:currentVisit.visit_date,visit_number:data.f_0_1||"",owner_id:currentVisit.supervisor_id});
   if(!isNew) await createVisitNotification("visit_update",{visit_id:currentVisit.id,school:currentVisit.school_name||"",specialist:currentVisit.specialist_name||"",visit_date:currentVisit.visit_date||"",visit_number:data.f_0_1||"",owner_id:currentVisit.supervisor_id});
   await updateSpecialistProfile(data);
+  await uploadVisitReportPdf(currentVisit);
   updateFormButtons(); updateComparison(); updatePrevRecs();
   if(isNew) await linkPlanItemAfterSave(currentVisit);
   await loadVisits(); renderVisitHistory();
@@ -3280,7 +3342,8 @@ async function loadAppConfig(){
     if(!error&&data){ APP_CONFIG={...JSON.parse(JSON.stringify(DEFAULT_CONFIG)),...data.config,
       settings:{...DEFAULT_CONFIG.settings,...(data.config.settings||{}),
         thresholds:{...DEFAULT_CONFIG.settings.thresholds,...(data.config.settings?.thresholds||{})},
-        features:{...DEFAULT_CONFIG.settings.features,...(data.config.settings?.features||{})}},
+        features:{...DEFAULT_CONFIG.settings.features,...(data.config.settings?.features||{})},
+        autoEmail:{...DEFAULT_CONFIG.settings.autoEmail,...(data.config.settings?.autoEmail||{})}},
       appearance:{...DEFAULT_CONFIG.appearance,...(data.config.appearance||{})}};
       CONFIG_VERSION=data.version||0; }
   }catch(_){ /* نسخة افتراضية مدمجة */ }
@@ -3407,6 +3470,14 @@ function renderSettings(){ const st=APP_CONFIG.settings,th=st.thresholds,f=st.fe
   +'<input id="stMaintMsg" value="'+esc(st.maintenanceMsg)+'" style="width:60%;padding:7px">'
   +'<h4>الحقول الإلزامية عند الحفظ</h4><p class="muted">المسودة المحلية في المتصفح تبقى مسموحة دائمًا؛ الإلزامية تمنع الحفظ النهائي فقط.</p>'
   +Object.entries(reqLabels).map(([k,l])=>'<label style="display:inline-block;margin:4px 10px"><input type="checkbox" id="rq_'+k+'" '+(APP_CONFIG.required[k]?"checked":"")+"> "+l+"</label>").join("")
+  +'<h4>📧 الإرسال الآلي PDF للأخصائي بعد انتهاء السماحية</h4>'
+  +'<p class="muted">يُحفظ PDF عند كل حفظ/تعديل داخل السماحية، ويرسله الخادم المجدول بعد القفل (انتهاء السماحية أو الاعتماد، وبعد أي فتح استثنائي). يحتاج إعداد Resend وEdge Function وملف step18 مرة واحدة — انظر دليل الإعداد في المستودع supabase/AUTO_EMAIL_SETUP.md. المتغيرات في النص: {specialist} {school} {date} {supervisor} {rating} {percentage}</p>'
+  +'<label><input type="checkbox" id="aeEnabled" '+(st.autoEmail?.enabled?"checked":"")+'> تفعيل الإرسال الآلي</label>'
+  +'<label style="display:block;margin-top:8px">عنوان الرسالة <input id="aeSubject" value="'+esc(st.autoEmail?.subject||"")+'" style="width:100%;padding:8px"></label>'
+  +'<label style="display:block;margin-top:8px">نص الرسالة <textarea id="aeBody" rows="6" style="width:100%;padding:8px">'+esc(st.autoEmail?.body||"")+'</textarea></label>'
+  +'<div class="actions" style="justify-content:flex-start"><button type="button" class="secondary" onclick="testAutoEmail()">📧 إرسال بريد اختبار</button>'
+  +'<button type="button" class="secondary" onclick="sendAutoEmailNow()">⏰ فحص وإرسال المستحق الآن</button>'
+  +'<button type="button" class="secondary" onclick="generateMissingReportPdfs()">🗂️ توليد PDF للزيارات القديمة</button></div>'
   +'<div class="actions"><button type="button" onclick="saveSettings()">💾 حفظ الإعدادات</button></div></div>';
 }
 async function saveSettings(){
@@ -3417,6 +3488,7 @@ async function saveSettings(){
   APP_CONFIG.settings.announcement=$("stAnn").value.trim();
   APP_CONFIG.settings.maintenance=$("stMaint").checked;
   APP_CONFIG.settings.maintenanceMsg=$("stMaintMsg").value.trim();
+  APP_CONFIG.settings.autoEmail={enabled:$("aeEnabled").checked,subject:$("aeSubject").value.trim(),body:$("aeBody").value};
   document.querySelectorAll("[id^=rq_]").forEach(el=>APP_CONFIG.required[el.id.slice(3)]=el.checked);
   await saveAppConfig("تحديث إعدادات النظام");
 }
@@ -4803,6 +4875,7 @@ window.showPostSaveOptions=function(v,isNew){
 
 /* ===== مستجدات النظام والتحديث التلقائي ===== */
 const CHANGELOG={
+ "2026.12.21-21":["إرسال آلي لاستمارة الزيارة PDF بالبريد للأخصائي بعد انتهاء فترة السماحية: يُحفظ PDF عند كل حفظ/تعديل، ويرسله الخادم المجدول بعد القفل. يحتاج إعداد Resend وEdge Function وملف step18 مرة واحدة من الأدمن."],
  "2026.12.21-20":["شعار الوزارة بالترويسة الرسمية في الجهة اليمنى من ترويسة الموقع وشاشة الدخول بحجم متناسب مع الشاشة، قابل للتعطيل وتغيير الحجم من إدارة الشعارات."],
  "2026.12.21-19":["تنسيق أبعاد الموقع والاستمارات لجميع الشاشات: جوال ولوحي ومكتبي، عمودي وأفقي، دون تمرير أفقي للصفحة، وقائمة تنقل تنزلق على الجوال، وجداول تتمرر داخلها فقط مع عمود أول مثبّت."],
  "2026.12.21-18":["فرز المدارس بالولاية والتصنيف (حكومية/خاصة/الكل) معًا من أعلى قسم بيانات المدرسة، ومؤشر عدد يعكس المفلتر بدقة، وفرز الأخصائيين تبعًا لذلك في الاستمارة وخطة الزيارات وإدارة البيانات الأساسية."],
