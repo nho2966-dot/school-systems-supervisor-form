@@ -139,6 +139,21 @@ html.rm *,html.rm *::before,html.rm *::after{animation:none!important;transition
  #formFields{display:block}header{text-align:center}
  button{min-height:0}.card,details{box-shadow:none}
 }
+
+/* ===== ثيمات وشعارات ===== */
+:root{--radius:12px;--cardShadow:0 2px 10px rgba(15,40,70,.08)}
+.card,details,.stat,#mainNav{border-radius:var(--radius);box-shadow:var(--cardShadow)}
+button,.btn{border-radius:calc(var(--radius)*.75)}
+.themeGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.themeCard{border:2px solid var(--border);padding:10px}
+.themeCard.active{border-color:var(--accent);outline:2px solid var(--accent)}
+.logoRow img{object-fit:contain}
+.printFooter{display:none}
+@media print{
+ .printFooter{display:block;margin-top:14px;border-top:1px solid #999;padding-top:8px;page-break-inside:avoid}
+ .printHeader{display:block!important}
+ #siteLogos,#loginLogos,#whatsNewModal{display:none!important}
+}
 </style>
 </head>
 <body>
@@ -512,7 +527,7 @@ const REASON_CATS=["نقص أجهزة/بنية","ضعف شبكة/إنترنت","
 function needsReason(kind,val){ return (kind==="duty"&&(val==="جزئيًا"||val==="لا"))||(kind==="check"&&val==="لا"); }
 function reasonText(r){ if(!r) return ""; return [r.cat,r.text].filter(x=>String(x||"").trim()).join(" — "); }
 function itemReason(data,si,ii){ return data?.item_reasons?.[si+"_"+ii]||null; }
-const APP_VERSION="2026.12.21-12";
+const APP_VERSION="2026.12.21-13";
 const DEFAULT_SECTIONS=JSON.parse(JSON.stringify(SECTIONS));
 const DEFAULT_PRIVATE_SECTIONS=JSON.parse(JSON.stringify(PRIVATE_SECTIONS));
 let currentVisitType="specialist";
@@ -1415,9 +1430,8 @@ let shareCtx=null;
 function pdfFileName(v){ return visitTypeOf(v)==="school"?"تقرير زيارة مدرسية.pdf":"تقرير زيارة أخصائي أنظمة مدرسية.pdf"; }
 function visitReportHtml(v){
   const d=v.form_data||{},vsecs=visitSections(v),secs=sectionPcts(d,vsecs),priv=visitTypeOf(v)==="school";
-  const headerSrc=document.querySelector(".printHeader img")?.src||"";
   let h='<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;color:#111;background:#fff;padding:18px 22px;width:720px;line-height:1.7;box-sizing:border-box">';
-  if(headerSrc) h+='<div style="text-align:center;margin-bottom:8px"><img src="'+headerSrc+'" style="width:auto;height:auto;max-width:460px;max-height:96px;object-fit:contain;display:block;margin:0 auto"></div>';
+  if(window.logosReportHtml) h+=logosReportHtml();
   h+='<h2 style="text-align:center;margin:6px 0;color:#0b3d5c">'+(priv?'استمارة زيارة مدرسية — مدرسة خاصة':'استمارة زيارة أخصائي الأنظمة المدرسية')+'</h2>';
   h+='<div style="text-align:center;background:#eef4f8;border:1px solid #c9d8e2;border-radius:8px;padding:8px;margin:10px 0;font-weight:700">النقاط: '+esc(v.total_score??"")+' — النسبة: '+esc(v.percentage??"")+'% — التقييم: '+esc(v.rating||"")+'</div>';
   vsecs.forEach((sec,si)=>{
@@ -1438,7 +1452,7 @@ function visitReportHtml(v){
   if(d.final_recommendation||d.next_visit_date) h+='<p style="font-size:13px;page-break-inside:avoid;break-inside:avoid"><b>التوصية الختامية:</b> '+esc(d.final_recommendation||"")+(d.next_visit_date?' — <b>الزيارة القادمة:</b> '+esc(d.next_visit_date):"")+'</p>';
   const sig=(label,img,name,date)=>'<div style="flex:1;text-align:center;font-size:13px"><b>'+label+'</b>'+(img?'<div><img src="'+img+'" style="max-height:60px"></div>':'<div style="height:60px"></div>')+'<div>'+esc(name||"")+'</div><div>'+esc(date||"")+'</div></div>';
   h+='<div style="display:flex;gap:20px;margin-top:18px;page-break-inside:avoid;break-inside:avoid">'+sig("توقيع المشرف القائم بالزيارة",d.signatures?.sig1,d.sig1name,d.sig1date)+sig("توقيع مدير المدرسة",d.signatures?.sig2,d.sig2name,d.sig2date)+'</div>';
-  return h+"</div>";
+  return h+(window.logosFooterHtml?logosFooterHtml():"")+"</div>";
 }
 async function generateVisitPdf(v){
   if(typeof html2pdf==="undefined") throw new Error("مكتبة توليد PDF غير محملة (تحقق من الاتصال بالإنترنت)");
@@ -1741,7 +1755,7 @@ async function saveVisit(){
   updateFormButtons(); updateComparison(); updatePrevRecs();
   if(isNew) await linkPlanItemAfterSave(currentVisit);
   await loadVisits(); renderVisitHistory();
-  if(!isNew) offerEmailNotification("تعديل",{visit_id:currentVisit.id,school:currentVisit.school_name||"",specialist:currentVisit.specialist_name||"",visit_date:currentVisit.visit_date||"",visit_number:data.f_0_1||"",owner_id:currentVisit.supervisor_id});
+  if(window.showPostSaveOptions) showPostSaveOptions(currentVisit,isNew);
 }
 /* تصدير وتقارير */
 function exportRows(){ return visibleVisits().map(v=>{ const d=v.form_data||{};
@@ -3303,6 +3317,549 @@ setInterval(badge,4000);
 const ver=$("appVer"); if(ver&&typeof APP_VERSION!=="undefined")ver.textContent=APP_VERSION;
 iconize(document.body);
 })();
+</script>
+<script>
+
+/* ===== ثيمات + شعارات + سجل نشاط احترافي + مستجدات ===== */
+(function(){
+"use strict";
+const FONTS=["Tahoma","Segoe UI","Arial","Traditional Arabic","Simplified Arabic","Amiri","Cairo","Tajawal"];
+/* [الاسم, رئيسي, تمييز, خلفية, سطح, نص] */
+const LIGHT=[
+["الأزرق الرسمي","#0b3d5c","#1a7f64","#f4f6f8","#ffffff","#1a1f27"],
+["أخضر عُمان","#14532d","#b45309","#f2f7f0","#ffffff","#17251a"],
+["فيروزي الخليج","#0f766e","#0369a1","#effaf8","#ffffff","#12312e"],
+["رملي دافئ","#92400e","#0f766e","#faf5ec","#fffdf8","#2b2118"],
+["بنفسجي هادئ","#5b21b6","#db2777","#f5f2fb","#ffffff","#241733"],
+["وردي ناعم","#9d174d","#7c3aed","#fdf2f7","#ffffff","#331826"],
+["سماوي صافي","#0369a1","#ea580c","#eef7fd","#ffffff","#122a3a"],
+["زيتوني طبيعي","#3f6212","#a16207","#f6f8ec","#ffffff","#222b12"],
+["برتقالي حيوي","#c2410c","#0f766e","#fff6ee","#ffffff","#33200f"],
+["عنابي فاخر","#7f1d2d","#b45309","#faf1f2","#ffffff","#33141a"],
+["أزرق البحر","#164e7e","#0891b2","#edf4fa","#ffffff","#132a3d"],
+["أخضر النعناع","#166534","#0891b2","#effaf2","#ffffff","#15301f"],
+["ذهبي كلاسيكي","#713f12","#1e40af","#faf6ea","#ffffff","#2e2410"],
+["رمادي مهني","#334155","#0e7490","#f1f5f9","#ffffff","#1e293b"],
+["أحمر الطوب","#991b1b","#166534","#fdf2f2","#ffffff","#381414"],
+["نيلي عميق","#312e81","#0891b2","#eef0fb","#ffffff","#1d1b3d"],
+["أخضر الغابة","#14532d","#ca8a04","#eef6ee","#ffffff","#16281a"],
+["بني القهوة","#57351f","#0f766e","#f8f3ee","#ffffff","#2c1e13"],
+["أزرق الباستيل","#2563eb","#db2777","#eff4ff","#ffffff","#17263f"],
+["فيروزي داكن","#115e59","#d97706","#ecf7f5","#ffffff","#12302c"],
+["موف راقٍ","#6d28d9","#0891b2","#f4f0fd","#ffffff","#28163f"],
+["أخضر الليمون","#4d7c0f","#0369a1","#f7fae9","#ffffff","#26330f"],
+["أزرق الثلج","#075985","#65a30d","#f0f9ff","#ffffff","#14303f"],
+["وردي الغروب","#be185d","#f59e0b","#fff3f6","#ffffff","#3a1626"],
+["أخضر الزمرد","#065f46","#b45309","#ecfdf5","#ffffff","#12332a"]];
+const DARK=[
+["ليلي رسمي","#123a5c","#2dd4bf","#0f172a","#1e293b","#e8eef6"],
+["فحمي أنيق","#1f2937","#f59e0b","#111418","#1c2128","#eceff3"],
+["أخضر ليلي","#14532d","#fbbf24","#0c1a12","#16281c","#e6f2e8"],
+["بنفسجي ليلي","#4c1d95","#f472b6","#17102b","#241840","#efe9fb"],
+["أزرق المحيط","#0c4a6e","#38bdf8","#081826","#102a3d","#e3f0f9"],
+["عنابي ليلي","#6d1425","#fbbf24","#1d0a10","#2c1219","#f9e8ec"],
+["فيروزي ليلي","#134e4a","#f59e0b","#08201d","#10312d","#e2f4f1"],
+["رمادي داكن","#374151","#60a5fa","#14171c","#20242c","#e8ebf0"],
+["نيلي ليلي","#312e81","#22d3ee","#10102a","#1c1c42","#e9e9fb"],
+["بني ليلي","#57351f","#2dd4bf","#1c130c","#2a1d13","#f4eadf"],
+["أخضر الزمرد الليلي","#064e3b","#fbbf24","#071f18","#0e2f25","#e2f5ec"],
+["أزرق الكهرباء","#1e3a8a","#f97316","#0a1226","#16233f","#e6edfb"],
+["وردي ليلي","#831843","#a78bfa","#200a16","#301222","#fbe7f1"],
+["زيتوني ليلي","#365314","#facc15","#141c08","#202b10","#eef5da"],
+["سماوي ليلي","#075985","#fb923c","#081a26","#10293a","#e2f1fa"],
+["ذهبي ليلي","#713f12","#38bdf8","#1d1607","#2b2110","#f7eed2"],
+["أحمر ليلي","#7f1d1d","#34d399","#1f0a0a","#2e1212","#fbe7e7"],
+["موف ليلي","#581c87","#22d3ee","#170b26","#241238","#f0e7fb"],
+["أخضر الصنوبر","#164e33","#f97316","#0a1f16","#122e20","#e4f4ea"],
+["أزرق الياقوت","#172f6b","#fbbf24","#0a1128","#141f3d","#e6ebfa"],
+["فيروزي العتمة","#0f3d3e","#fb7185","#07201f","#0f2f2e","#e0f4f3"],
+["رملي ليلي","#7c4a1e","#2dd4bf","#20160a","#2e2012","#f6ecdc"],
+["أخضر الليل العميق","#0b3d2e","#f472b6","#061a14","#0d2a20","#e2f5ec"],
+["أزرق الشفق","#1e40af","#facc15","#0b1226","#17233f","#e8eefc"],
+["أسود فاخر","#111827","#d4af37","#090b0f","#161a21","#f2ead2"]];
+function shade(hex,amt){ const n=parseInt(hex.slice(1),16); let r=(n>>16)+amt,g=((n>>8)&255)+amt,b=(n&255)+amt;
+  r=Math.max(0,Math.min(255,r));g=Math.max(0,Math.min(255,g));b=Math.max(0,Math.min(255,b));
+  return "#"+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1); }
+function mkThemes(list,dark,off){ return list.map((t,i)=>({id:(dark?"dark":"light")+(i+1),name:t[0],dark:!!dark,
+  primary:t[1],accent:t[2],bg:t[3],surface:t[4],text:t[5],
+  muted:dark?shade(t[5],-70):shade(t[5],70),border:dark?shade(t[4],28):shade(t[3],-22),
+  font:FONTS[(i+off)%FONTS.length],fontSize:15+(i%3),density:["normal","comfortable","compact"][i%3],
+  radius:[8,12,16,6,20][i%5],shadow:["none","soft","medium","strong"][i%4]})); }
+const THEMES=[...mkThemes(LIGHT,false,0),...mkThemes(DARK,true,3)];
+const DEFAULT_THEME=THEMES[0];
+function appearance(){ APP_CONFIG.appearance=APP_CONFIG.appearance||{}; return APP_CONFIG.appearance; }
+function customThemes(){ const a=appearance(); if(!Array.isArray(a.customThemes))a.customThemes=[]; return a.customThemes; }
+function allThemes(){ return [...THEMES,...customThemes()]; }
+function currentTheme(){ const a=appearance();
+  return allThemes().find(t=>t.id===a.themeId)||{...DEFAULT_THEME,primary:a.primary||DEFAULT_THEME.primary,
+    accent:a.accent||DEFAULT_THEME.accent,bg:a.bg||DEFAULT_THEME.bg,font:a.font||DEFAULT_THEME.font,
+    fontSize:a.fontSize||16,density:a.density||"normal"}; }
+const SHADOWS={none:"none",soft:"0 2px 10px rgba(15,40,70,.08)",medium:"0 6px 22px rgba(15,40,70,.16)",strong:"0 12px 36px rgba(15,40,70,.28)"};
+const origApplyAppearance=window.applyAppearance;
+function applyThemeVars(t){
+  const root=document.documentElement;
+  const hc=root.classList.contains("hc");
+  if(!hc){
+    root.style.setProperty("--navy",t.primary); root.style.setProperty("--blue",t.primary);
+    root.style.setProperty("--accent",t.accent); root.style.setProperty("--bg",t.bg);
+    root.style.setProperty("--card",t.surface); root.style.setProperty("--text",t.text);
+    root.style.setProperty("--muted",t.muted); root.style.setProperty("--border",t.border);
+    root.style.setProperty("--input",t.surface);
+    root.dataset.theme=t.dark?"dark":"light";
+    try{localStorage.setItem("theme",t.dark?"dark":"light");}catch(_){}
+    const tb=$("themeBtn"); if(tb)tb.textContent=t.dark?"☀️":"🌙";
+  }
+  root.style.setProperty("--radius",(t.radius??12)+"px");
+  root.style.setProperty("--cardShadow",SHADOWS[t.shadow]||SHADOWS.soft);
+  root.style.setProperty("--rowpad",t.density==="compact"?"4px":t.density==="comfortable"?"14px":"9px");
+  document.body.style.fontFamily='"'+(t.font||"Tahoma")+'",Tahoma,Arial,sans-serif';
+  let prefsFs=1; try{prefsFs=JSON.parse(localStorage.getItem("uiPrefs")||"{}").fs??1;}catch(_){}
+  if(prefsFs===1) root.style.fontSize=(t.fontSize||16)+"px";
+  renderLogos();
+}
+window.applyAppearance=function(){ applyThemeVars(currentTheme()); };
+new MutationObserver(()=>{ if(window.applyAppearance)applyAppearance(); })
+  .observe(document.documentElement,{attributes:true,attributeFilter:["class"]});
+
+/* ===== الشعارات ===== */
+const LOGO_PLACES={header:"ترويسة الموقع",login:"شاشة الدخول",report:"رأس الاستمارة/التقرير",footer:"تذييل التقرير"};
+const OFFICIAL_SRC=document.querySelector(".printHeader img")?.src||"";
+function logos(){ const a=appearance(); if(!Array.isArray(a.logos))a.logos=[]; return a.logos; }
+function officialHeader(){ const a=appearance();
+  if(!a.officialHeader)a.officialHeader={enabled:a.showHeader!==false,align:"center",width:460,height:96};
+  return a.officialHeader; }
+function logoImg(l,forPrint){ const w=l.width||160,h=l.height||64;
+  return '<img src="'+l.src+'" alt="'+esc(l.name||"شعار")+'" title="'+esc(l.name||"")+'" style="width:auto;height:auto;max-width:'+w+'px;max-height:'+h+'px;object-fit:contain;display:block">'; }
+function logoRow(place,forPrint){
+  const list=logos().filter(l=>l.enabled!==false&&l.place===place).sort((x,y)=>(x.order||0)-(y.order||0));
+  if(!list.length)return "";
+  return '<div class="logoRow" style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;width:100%">'
+    +list.map(l=>'<div style="flex:1 1 auto;display:flex;justify-content:'+(l.align==="left"?"flex-end":l.align==="center"?"center":"flex-start")+'">'+logoImg(l,forPrint)+'</div>').join("")+"</div>";
+}
+window.logosReportHtml=function(){
+  const oh=officialHeader(); let h="";
+  const src=OFFICIAL_SRC;
+  if(oh.enabled!==false&&src) h+='<div style="display:flex;justify-content:'+(oh.align==="left"?"flex-end":oh.align==="right"?"flex-start":"center")+';margin-bottom:8px"><img src="'+src+'" alt="الترويسة الرسمية" style="width:auto;height:auto;max-width:'+(oh.width||460)+'px;max-height:'+(oh.height||96)+'px;object-fit:contain;display:block"></div>';
+  const extra=logoRow("report",true); if(extra)h+='<div style="margin-bottom:8px">'+extra+"</div>";
+  return h;
+};
+window.logosFooterHtml=function(){ const f=logoRow("footer",true);
+  return f?'<div style="margin-top:16px;border-top:1px solid #ccc;padding-top:8px">'+f+"</div>":""; };
+function ensureLogoContainers(){
+  const hdr=document.querySelector("header .hdrIn");
+  if(hdr&&!$("siteLogos")){ const d=document.createElement("div"); d.id="siteLogos"; d.className="no-print";
+    d.style.cssText="max-width:1720px;margin:0 auto 8px"; hdr.parentNode.insertBefore(d,hdr); }
+  const login=$("loginView");
+  if(login&&!$("loginLogos")){ const d=document.createElement("div"); d.id="loginLogos"; d.style.marginBottom="10px";
+    login.insertBefore(d,login.firstChild); }
+  if(!$("printFooterLogos")){ const d=document.createElement("div"); d.id="printFooterLogos"; d.className="printFooter";
+    const main=$("mainContent"); if(main)main.appendChild(d); }
+}
+function renderLogos(){
+  ensureLogoContainers();
+  const oh=officialHeader();
+  const ph=document.querySelector(".printHeader");
+  if(ph){ ph.innerHTML=window.logosReportHtml(); ph.style.display=""; }
+  const sl=$("siteLogos"); if(sl){ sl.innerHTML=logoRow("header"); sl.style.display=sl.innerHTML?"":"none"; }
+  const ll=$("loginLogos"); if(ll){ ll.innerHTML=logoRow("login"); ll.style.display=ll.innerHTML?"":"none"; }
+  const pf=$("printFooterLogos"); if(pf)pf.innerHTML=logoRow("footer",true);
+}
+window.renderLogos=renderLogos;
+
+/* ===== لوحة المظهر: ثيمات + شعارات ===== */
+let themeFilter="all", themeDraft=null, logoDraft=null;
+window.setThemeFilter=function(v){themeFilter=v;renderAppearance();};
+function themeCard(t){
+  const active=appearance().themeId===t.id;
+  return '<div class="themeCard'+(active?" active":"")+'" style="background:'+t.bg+';color:'+t.text+';border-radius:'+(t.radius??12)+'px">'
+   +'<div style="background:'+t.surface+';border:1px solid '+t.border+';border-radius:'+Math.max(4,(t.radius??12)-4)+'px;padding:10px;box-shadow:'+(SHADOWS[t.shadow]||SHADOWS.soft)+'">'
+   +'<div style="font-weight:800;font-family:\''+t.font+'\'">'+esc(t.name)+(t.custom?' <span class="badge">مخصص</span>':"")+'</div>'
+   +'<div style="color:'+t.muted+';font-size:.8rem;margin:4px 0 8px">'+(t.dark?"داكن":"فاتح")+" · "+esc(t.font)+" · "+t.fontSize+"px</div>"
+   +'<span style="display:inline-block;background:'+t.primary+';color:#fff;border-radius:8px;padding:4px 12px;font-size:.8rem">زر رئيسي</span> '
+   +'<span style="display:inline-block;background:'+t.accent+';color:#fff;border-radius:8px;padding:4px 12px;font-size:.8rem">تمييز</span>'
+   +'<div style="display:flex;gap:5px;margin-top:9px">'+[t.primary,t.accent,t.bg,t.surface,t.text].map(c=>'<span title="'+c+'" style="width:20px;height:20px;border-radius:6px;background:'+c+';border:1px solid '+t.border+'"></span>').join("")+"</div></div>"
+   +'<div class="actions" style="margin:8px 0 0"><button type="button" '+(active?"disabled":"")+' onclick="applyThemeById(\''+t.id+'\')">'+(active?"✓ مطبّق":"تطبيق")+'</button>'
+   +'<button type="button" class="ghost" onclick="editTheme(\''+t.id+'\')">✏️ تعديل</button>'
+   +(t.custom?'<button type="button" class="danger" onclick="deleteCustomTheme(\''+t.id+'\')">حذف</button>':"")
+   +"</div></div>";
+}
+window.renderAppearance=function(){
+  const a=appearance(),cur=currentTheme();
+  if(!themeDraft)themeDraft={...cur};
+  const list=allThemes().filter(t=>themeFilter==="all"||(themeFilter==="dark"?t.dark:!t.dark)||(themeFilter==="custom"&&t.custom));
+  const d=themeDraft;
+  const colorIn=(id,label,val)=>'<label>'+label+' <input type="color" id="'+id+'" value="'+val+'"></label> ';
+  let h='<div class="card"><h4>🎨 معرض الثيمات ('+THEMES.length+' ثيمًا جاهزًا'+(customThemes().length?" + "+customThemes().length+" مخصص":"")+')</h4>'
+   +'<p class="muted">اختيار ثيم بنقرة يطبّقه فورًا على جميع المستخدمين. أدوات الوصول (التباين العالي وحجم خط المستخدم) تتغلب على الثيم.</p>'
+   +'<div class="toolbar">'+[["all","الكل"],["light","فاتحة"],["dark","داكنة"],["custom","مخصصة"]].map(([v,l])=>'<button type="button" class="'+(themeFilter===v?"":"secondary")+'" onclick="setThemeFilter(\''+v+'\')">'+l+"</button>").join("")
+   +'<span style="flex:1"></span><button type="button" class="ghost" onclick="restoreDefaultTheme()">♻️ استعادة الافتراضي</button></div>'
+   +'<div class="themeGrid">'+list.map(themeCard).join("")+"</div></div>";
+  h+='<div class="card"><h4>✏️ تعديل الثيم: '+esc(d.name||"")+'</h4>'
+   +'<label>الاسم <input id="thName" value="'+esc(d.name||"")+'" style="padding:8px"></label> '
+   +'<label><input type="checkbox" id="thDark" '+(d.dark?"checked":"")+'> ثيم داكن</label><br><br>'
+   +colorIn("thPrimary","الرئيسي",d.primary)+colorIn("thAccent","التمييز",d.accent)+colorIn("thBg","الخلفية",d.bg)
+   +colorIn("thSurface","السطح/البطاقات",d.surface)+colorIn("thText","النص",d.text)+colorIn("thMuted","النص الثانوي",d.muted)+colorIn("thBorder","الحدود",d.border)
+   +'<br><br><label>الخط <select id="thFont">'+FONTS.map(f=>'<option'+(d.font===f?" selected":"")+">"+f+"</option>").join("")+'</select></label> '
+   +'<label>حجم الخط <input type="number" id="thSize" min="13" max="20" value="'+(d.fontSize||16)+'" style="width:70px"></label> '
+   +'<label>الكثافة <select id="thDensity">'+[["compact","مدمجة"],["normal","عادية"],["comfortable","مريحة"]].map(([v,l])=>'<option value="'+v+'"'+(d.density===v?" selected":"")+">"+l+"</option>").join("")+'</select></label> '
+   +'<label>استدارة الزوايا <input type="number" id="thRadius" min="0" max="28" value="'+(d.radius??12)+'" style="width:70px"> px</label> '
+   +'<label>الظل <select id="thShadow">'+[["none","بدون"],["soft","خفيف"],["medium","متوسط"],["strong","قوي"]].map(([v,l])=>'<option value="'+v+'"'+(d.shadow===v?" selected":"")+">"+l+"</option>").join("")+"</select></label>"
+   +'<div class="actions"><button type="button" onclick="previewThemeDraft()">👁️ معاينة</button>'
+   +'<button type="button" class="secondary" onclick="saveThemeDraft(false)">💾 حفظ وتطبيق على الجميع</button>'
+   +'<button type="button" class="ghost" onclick="saveThemeDraft(true)">📋 حفظ كثيم مخصص جديد (نسخ)</button></div></div>';
+  /* الشعارات */
+  const oh=officialHeader();
+  h+='<div class="card"><h4>🖼️ الشعارات</h4>'
+   +'<p class="muted">أدرج أكثر من شعار في ترويسة الموقع أو شاشة الدخول أو رأس الاستمارة/التقرير أو تذييله، مع تحديد الموضع والحجم. تُحفظ نسبة الأبعاد بدقة دون أي تمديد. تُضغط الصور في المتصفح (أقصى عرض 800px) وتُحفظ في الإعدادات؛ يُفضّل بقاء مجموعها أقل من نحو 1.5MB حتى لا يتضخم ملف الإعدادات.</p>'
+   +'<div class="toolbar"><label>رفع شعارات <input type="file" id="logoFiles" accept="image/*" multiple></label>'
+   +'<span class="muted" id="logoTotal"></span></div>'
+   +'<div style="border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:10px"><b>الترويسة الرسمية الحالية</b> '
+   +'<label><input type="checkbox" id="ohEnabled" '+(oh.enabled!==false?"checked":"")+'> إظهارها في رأس التقارير</label> '
+   +'<label>الموضع <select id="ohAlign">'+[["right","يمين"],["center","وسط"],["left","يسار"]].map(([v,l])=>'<option value="'+v+'"'+(oh.align===v?" selected":"")+">"+l+"</option>").join("")+'</select></label> '
+   +'<label>أقصى عرض <input type="number" id="ohW" min="80" max="900" value="'+(oh.width||460)+'" style="width:80px"> px</label> '
+   +'<label>أقصى ارتفاع <input type="number" id="ohH" min="30" max="300" value="'+(oh.height||96)+'" style="width:80px"> px</label></div>'
+   +'<div id="logoList"></div>'
+   +'<div class="actions"><button type="button" onclick="saveLogos()">💾 حفظ الشعارات وتطبيقها على الجميع</button></div></div>';
+  $("adminContent").innerHTML=h;
+  renderLogoList();
+  const lf=$("logoFiles"); if(lf)lf.addEventListener("change",onLogoFiles);
+};
+function readThemeDraft(){ const d=themeDraft||{};
+  return {...d,name:$("thName").value.trim()||d.name||"ثيم مخصص",dark:$("thDark").checked,
+   primary:$("thPrimary").value,accent:$("thAccent").value,bg:$("thBg").value,surface:$("thSurface").value,
+   text:$("thText").value,muted:$("thMuted").value,border:$("thBorder").value,font:$("thFont").value,
+   fontSize:Number($("thSize").value)||16,density:$("thDensity").value,radius:Number($("thRadius").value)||0,
+   shadow:$("thShadow").value}; }
+window.editTheme=function(id){ const t=allThemes().find(x=>x.id===id); if(!t)return;
+  themeDraft={...t}; renderAppearance(); window.scrollTo({top:document.body.scrollHeight,behavior:"smooth"}); };
+window.previewThemeDraft=function(){ const d=readThemeDraft(); themeDraft=d;
+  applyThemeVars(d); toast("معاينة مؤقتة — احفظ لتطبيقها على الجميع"); };
+window.applyThemeById=async function(id){ appearance().themeId=id;
+  const t=allThemes().find(x=>x.id===id); themeDraft=t?{...t}:themeDraft;
+  applyAppearance(); await saveAppConfig("تطبيق ثيم: "+(t?t.name:id)); renderAppearance(); };
+window.restoreDefaultTheme=async function(){ appearance().themeId=DEFAULT_THEME.id; themeDraft={...DEFAULT_THEME};
+  applyAppearance(); await saveAppConfig("استعادة الثيم الافتراضي"); renderAppearance(); };
+window.saveThemeDraft=async function(asCopy){ let d=readThemeDraft();
+  const list=customThemes();
+  if(asCopy||!d.custom){ d={...d,id:"custom"+Date.now(),custom:true}; list.push(d); }
+  else { const i=list.findIndex(t=>t.id===d.id); if(i>=0)list[i]=d; else list.push(d); }
+  appearance().themeId=d.id; themeDraft={...d}; applyAppearance();
+  await saveAppConfig("حفظ ثيم مخصص: "+d.name); renderAppearance(); };
+window.deleteCustomTheme=async function(id){ if(!confirm("حذف هذا الثيم المخصص؟"))return;
+  appearance().customThemes=customThemes().filter(t=>t.id!==id);
+  if(appearance().themeId===id)appearance().themeId=DEFAULT_THEME.id;
+  applyAppearance(); await saveAppConfig("حذف ثيم مخصص"); renderAppearance(); };
+
+function logoTotalKb(){ return Math.round(logos().reduce((s,l)=>s+(l.src?l.src.length:0),0)*0.75/1024); }
+function renderLogoList(){
+  const box=$("logoList"); if(!box)return;
+  const tot=$("logoTotal"); if(tot)tot.textContent="عدد الشعارات: "+logos().length+" — الحجم التقريبي: "+logoTotalKb()+"KB";
+  if(!logos().length){ box.innerHTML='<p class="muted">لا شعارات مضافة بعد. ارفع صورة أو أكثر من الأعلى.</p>'; return; }
+  const sorted=[...logos()].sort((a,b)=>(a.order||0)-(b.order||0));
+  box.innerHTML=sorted.map((l,i)=>'<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px">'
+   +'<div style="width:150px;height:76px;display:flex;align-items:center;justify-content:center;background:repeating-conic-gradient(#e5e7eb 0 25%,#fff 0 50%) 0 0/16px 16px;border-radius:8px;overflow:hidden">'
+   +'<img src="'+l.src+'" alt="'+esc(l.name||"")+'" style="width:auto;height:auto;max-width:146px;max-height:72px;object-fit:contain"></div>'
+   +'<label>الاسم <input value="'+esc(l.name||"")+'" onchange="logoField(\''+l.id+'\',\'name\',this.value)" style="padding:7px"></label>'
+   +'<label>المكان <select onchange="logoField(\''+l.id+'\',\'place\',this.value)">'
+   +Object.entries(LOGO_PLACES).map(([v,lb])=>'<option value="'+v+'"'+(l.place===v?" selected":"")+">"+lb+"</option>").join("")+"</select></label>"
+   +'<label>الموضع <select onchange="logoField(\''+l.id+'\',\'align\',this.value)">'
+   +[["right","يمين"],["center","وسط"],["left","يسار"]].map(([v,lb])=>'<option value="'+v+'"'+(l.align===v?" selected":"")+">"+lb+"</option>").join("")+"</select></label>"
+   +'<label>أقصى عرض <input type="number" min="30" max="900" value="'+(l.width||160)+'" style="width:76px" onchange="logoField(\''+l.id+'\',\'width\',Number(this.value))"> px</label>'
+   +'<label>أقصى ارتفاع <input type="number" min="20" max="400" value="'+(l.height||64)+'" style="width:76px" onchange="logoField(\''+l.id+'\',\'height\',Number(this.value))"> px</label>'
+   +'<label><input type="checkbox" '+(l.enabled!==false?"checked":"")+' onchange="logoField(\''+l.id+'\',\'enabled\',this.checked)"> مفعّل</label>'
+   +'<span><button type="button" class="ghost" '+(i===0?"disabled":"")+' onclick="moveLogo(\''+l.id+'\',-1)" aria-label="تقديم">⬆️</button> '
+   +'<button type="button" class="ghost" '+(i===sorted.length-1?"disabled":"")+' onclick="moveLogo(\''+l.id+'\',1)" aria-label="تأخير">⬇️</button> '
+   +'<button type="button" class="danger" onclick="deleteLogo(\''+l.id+'\')">حذف</button></span></div>').join("");
+}
+window.logoField=function(id,k,v){ const l=logos().find(x=>x.id===id); if(l)l[k]=v; renderLogos(); };
+window.moveLogo=function(id,dir){ const s=[...logos()].sort((a,b)=>(a.order||0)-(b.order||0));
+  const i=s.findIndex(x=>x.id===id),j=i+dir; if(i<0||j<0||j>=s.length)return;
+  [s[i],s[j]]=[s[j],s[i]]; s.forEach((l,k)=>l.order=k); renderLogoList(); renderLogos(); };
+window.deleteLogo=function(id){ if(!confirm("حذف هذا الشعار؟"))return;
+  appearance().logos=logos().filter(l=>l.id!==id); renderLogoList(); renderLogos(); };
+async function compressLogo(file){
+  const bmp=await createImageBitmap(file).catch(()=>null);
+  let w,h,src;
+  if(bmp){ w=bmp.width;h=bmp.height;src=bmp; }
+  else { const url=URL.createObjectURL(file); const img=new Image();
+    await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=url;});
+    w=img.naturalWidth;h=img.naturalHeight;src=img; }
+  const scale=Math.min(1,800/Math.max(w,1),400/Math.max(h,1));
+  const cw=Math.max(1,Math.round(w*scale)),ch=Math.max(1,Math.round(h*scale));
+  const cv=document.createElement("canvas"); cv.width=cw;cv.height=ch;
+  cv.getContext("2d").drawImage(src,0,0,cw,ch);
+  let out=cv.toDataURL("image/webp",0.88);
+  if(out.length>260000)out=cv.toDataURL("image/webp",0.7);
+  if(out.length>260000){ const c2=document.createElement("canvas");
+    c2.width=Math.round(cw/2);c2.height=Math.round(ch/2);
+    c2.getContext("2d").drawImage(cv,0,0,c2.width,c2.height); out=c2.toDataURL("image/webp",0.8); }
+  return out;
+}
+async function onLogoFiles(e){
+  const files=[...(e.target.files||[])]; if(!files.length)return;
+  if(logos().length+files.length>12){ toast("الحد الأقصى 12 شعارًا حتى لا يتضخم ملف الإعدادات.",true); return; }
+  toast("⏳ جارٍ ضغط الشعارات وإضافتها...");
+  for(const f of files){ try{ const src=await compressLogo(f);
+    logos().push({id:"logo"+Date.now()+Math.floor(Math.random()*999),name:f.name.replace(/\.[^.]+$/,""),
+      src,place:"report",align:"center",width:220,height:80,enabled:true,order:logos().length});
+  }catch(_){ toast("تعذّرت قراءة الصورة: "+f.name,true); } }
+  e.target.value=""; renderLogoList(); renderLogos();
+  toast("أُضيفت الشعارات — حدّد مكان كل شعار وحجمه ثم احفظ ✓");
+}
+window.saveLogos=async function(){
+  const oh=officialHeader();
+  oh.enabled=$("ohEnabled").checked; oh.align=$("ohAlign").value;
+  oh.width=Math.min(900,Math.max(80,Number($("ohW").value)||460));
+  oh.height=Math.min(300,Math.max(30,Number($("ohH").value)||96));
+  appearance().showHeader=oh.enabled;
+  if(logoTotalKb()>1500&&!confirm("حجم الشعارات التقريبي "+logoTotalKb()+"KB كبير وقد يبطئ تحميل الإعدادات. المتابعة؟"))return;
+  renderLogos(); await saveAppConfig("تحديث الشعارات"); renderAppearance();
+};
+
+/* ===== سجل النشاط الاحترافي ===== */
+const ACT_NAMES={visit_create:"إنشاء زيارة",visit_update:"تعديل زيارة",visit_delete:"حذف زيارة",visit_restore:"استعادة زيارة",
+ visit_purge:"حذف نهائي",visit_approve:"اعتماد زيارة",visit_unapprove:"إلغاء اعتماد",visit_share:"مشاركة PDF",
+ unlock_request:"طلب فتح",unlock_decide:"قرار فتح",email_visit:"إيميل للأخصائي",notification_email:"إشعار إيميل",
+ config_update:"تحديث إعدادات/بنية",supervisor_add:"إضافة مشرف",supervisor_enable:"تفعيل حساب",supervisor_disable:"إيقاف حساب",
+ supervisor_update:"تحديث حساب",import:"استيراد بيانات",export_excel:"تصدير Excel",plan_item_create:"إضافة بند خطة",
+ plan_item_update:"تعديل بند خطة",plan_item_delete:"حذف بند خطة",plan_status:"حالة خطة",reference_update:"تحديث بيانات أساسية"};
+function actEntity(a){ const d=a.details||{};
+  if(a.action.startsWith("visit")||a.action.startsWith("unlock")||d.visit_id)return "زيارات";
+  if(a.action.startsWith("plan"))return "خطة الزيارات";
+  if(a.action.startsWith("supervisor")||d.user_id&&a.action.includes("user"))return "مستخدمون";
+  if(a.action==="config_update")return "إعدادات/بنية/ثيم/شعارات";
+  if(a.action==="import"||a.action.startsWith("reference"))return "بيانات أساسية";
+  if(a.action.includes("email"))return "بريد وإشعارات";
+  if(a.action.includes("export")||a.action.includes("backup"))return "تصدير ونسخ";
+  return "أخرى"; }
+function actSchool(a){ const d=a.details||{}; return d.school||d.school_name||""; }
+function actDetailsText(a){ const d={...(a.details||{})}; delete d.actor_name; delete d.actor_email;
+  const parts=Object.entries(d).filter(([,v])=>v!==null&&v!==undefined&&String(v)!=="")
+   .map(([k,v])=>k+": "+(typeof v==="object"?JSON.stringify(v):v));
+  return parts.join(" · ").slice(0,400); }
+let actF={user:"",action:"",entity:"",school:"",from:"",to:"",q:""}, actSelected=new Set(), actFiltered=[];
+function actApplyFilters(){
+  actFiltered=activityAll.filter(a=>{
+    if(actF.user&&actorName(a)!==actF.user)return false;
+    if(actF.action&&a.action!==actF.action)return false;
+    if(actF.entity&&actEntity(a)!==actF.entity)return false;
+    if(actF.school&&actSchool(a)!==actF.school)return false;
+    const day=String(a.created_at||"").slice(0,10);
+    if(actF.from&&day<actF.from)return false;
+    if(actF.to&&day>actF.to)return false;
+    if(actF.q&&!JSON.stringify([actorName(a),a.action,ACT_NAMES[a.action]||"",actSchool(a),a.details]).includes(actF.q))return false;
+    return true; });
+  return actFiltered;
+}
+function actRows(list){ return list.map(a=>({الوقت:fmtDateTime(a.created_at),المستخدم:actorName(a),
+  العملية:ACT_NAMES[a.action]||a.action,القسم:actEntity(a),المدرسة:actSchool(a),التفاصيل:actDetailsText(a)})); }
+function actTargetRows(){ const sel=actFiltered.filter(a=>actSelected.has(a.id));
+  return sel.length?sel:actFiltered; }
+window.actExport=function(kind){ const list=actTargetRows();
+  if(!list.length){toast("لا نتائج للتصدير.",true);return;}
+  const rows=actRows(list),scope=actSelected.size&&list.length!==actFiltered.length?"المحدد":"المفلتر";
+  if(kind==="excel"){ const ws=XLSX.utils.json_to_sheet(rows),wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,ws,"سجل النشاط"); XLSX.writeFile(wb,"سجل-النشاط-"+scope+".xlsx"); }
+  else { const head=Object.keys(rows[0]);
+    const csv="\ufeff"+[head,...rows.map(r=>head.map(k=>r[k]))]
+      .map(r=>r.map(c=>'"'+String(c??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+    downloadBlob(new Blob([csv],{type:"text/csv"}),"سجل-النشاط-"+scope+".csv"); }
+  toast("صُدّر "+scope+" ("+list.length+" سجلًا) ✓"); logActivity("export_activity",{count:list.length,scope}); };
+window.actPrint=function(){ const list=actTargetRows();
+  if(!list.length){toast("لا نتائج للطباعة.",true);return;}
+  const scope=actSelected.size&&list.length!==actFiltered.length?"المحدد":"المفلتر";
+  const rows=actRows(list);
+  const w=window.open("","_blank"); if(!w){toast("اسمح بالنوافذ المنبثقة للطباعة.",true);return;}
+  w.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>سجل النشاط — '+scope+'</title>'
+   +'<style>body{font-family:Tahoma,Arial,sans-serif;color:#111;padding:18px}table{width:100%;border-collapse:collapse;font-size:12px}'
+   +'th,td{border:1px solid #bbb;padding:5px 7px;text-align:right;vertical-align:top}th{background:#eef4f8}'
+   +'tr{page-break-inside:avoid}h2{text-align:center;color:#0b3d5c}@page{size:A4 landscape;margin:10mm}</style></head><body>'
+   +window.logosReportHtml()
+   +'<h2>سجل النشاط — '+scope+' ('+list.length+' سجلًا)</h2>'
+   +'<p>طُبع في '+esc(fmtDateTime(new Date().toISOString()))+' بواسطة '+esc(myDisplayName())+'</p>'
+   +'<table><thead><tr>'+Object.keys(rows[0]).map(k=>"<th>"+esc(k)+"</th>").join("")+"</tr></thead><tbody>"
+   +rows.map(r=>"<tr>"+Object.values(r).map(v=>"<td>"+esc(v)+"</td>").join("")+"</tr>").join("")
+   +"</tbody></table>"+window.logosFooterHtml()+"</body></html>");
+  w.document.close(); setTimeout(()=>{w.focus();w.print();},350);
+  logActivity("print_activity",{count:list.length,scope}); };
+function renderActivityPro(container){
+  const users=[...new Set(activityAll.map(actorName).filter(Boolean))].sort();
+  const actions=[...new Set(activityAll.map(a=>a.action))].sort();
+  const entities=[...new Set(activityAll.map(actEntity))].sort();
+  const schools=[...new Set(activityAll.map(actSchool).filter(Boolean))].sort();
+  const sel=(id,label,opts,val)=>'<label>'+label+' <select id="'+id+'"><option value="">الكل</option>'
+    +opts.map(o=>'<option value="'+esc(o)+'"'+(val===o?" selected":"")+">"+esc(ACT_NAMES[o]||o)+"</option>").join("")+"</select></label>";
+  container.innerHTML='<div class="filters no-print">'
+   +sel("actFUser","المستخدم",users,actF.user)+sel("actFAction","العملية",actions,actF.action)
+   +sel("actFEntity","القسم/الكيان",entities,actF.entity)+sel("actFSchool","المدرسة",schools,actF.school)
+   +'<label>من <input type="date" id="actFFrom" value="'+actF.from+'"></label>'
+   +'<label>إلى <input type="date" id="actFTo" value="'+actF.to+'"></label>'
+   +'<input type="search" id="actFQ" placeholder="بحث نصي..." value="'+esc(actF.q)+'">'
+   +'<button type="button" class="ghost" onclick="actClearFilters()">🧹 مسح الفلاتر</button></div>'
+   +'<div class="toolbar no-print"><button type="button" class="ghost" onclick="actSelectAll()">☑️ تحديد المفلتر كله</button>'
+   +'<button type="button" class="ghost" onclick="actClearSelection()">إلغاء التحديد</button>'
+   +'<button type="button" class="secondary" onclick="actExport(\'excel\')">تصدير Excel (المحدد/المفلتر)</button>'
+   +'<button type="button" class="ghost" onclick="actExport(\'csv\')">CSV</button>'
+   +'<button type="button" class="secondary" onclick="actPrint()">🖨️ طباعة / PDF</button></div>'
+   +'<p id="actSummary" class="muted"></p><div style="overflow-x:auto"><table><thead><tr>'
+   +'<th class="no-print"><input type="checkbox" id="actCheckAll" aria-label="تحديد الكل"></th><th>الوقت</th><th>المستخدم</th><th>العملية</th><th>القسم</th><th>المدرسة</th><th>التفاصيل</th>'
+   +'</tr></thead><tbody id="actBodyPro"></tbody></table></div>'
+   +'<p class="muted">يُعرض آخر 500 نشاط محمّل من قاعدة البيانات.</p>';
+  const bind=(id,key)=>{ const el=$(id); if(el)el.addEventListener("input",()=>{actF[key]=el.value;actDraw();}); };
+  bind("actFUser","user");bind("actFAction","action");bind("actFEntity","entity");
+  bind("actFSchool","school");bind("actFFrom","from");bind("actFTo","to");bind("actFQ","q");
+  const ca=$("actCheckAll"); if(ca)ca.addEventListener("change",()=>{
+    if(ca.checked)actFiltered.forEach(a=>actSelected.add(a.id));
+    else actFiltered.forEach(a=>actSelected.delete(a.id)); actDraw(); });
+  window._actContainer=container; actDraw();
+}
+window.actDraw=function(){
+  const list=actApplyFilters(),body=$("actBodyPro"),sum=$("actSummary");
+  if(!body)return;
+  const byAction={}; list.forEach(a=>{const k=ACT_NAMES[a.action]||a.action;byAction[k]=(byAction[k]||0)+1;});
+  const top=Object.entries(byAction).sort((a,b)=>b[1]-a[1]).slice(0,5)
+    .map(([k,v])=>k+": "+v).join(" · ");
+  if(sum)sum.innerHTML="النتائج المفلترة: <b>"+list.length+"</b> من "+activityAll.length
+    +" — المحدد: <b>"+actSelected.size+"</b> — المستخدمون: "+new Set(list.map(actorName)).size
+    +(top?"<br>أبرز العمليات: "+esc(top):"");
+  body.innerHTML=list.slice(0,300).map(a=>"<tr>"
+    +'<td class="no-print"><input type="checkbox" '+(actSelected.has(a.id)?"checked":"")
+    +' onchange="actToggle(\''+a.id+'\',this.checked)" aria-label="تحديد السجل"></td>'
+    +"<td>"+esc(fmtDateTime(a.created_at))+"</td><td><b>"+esc(actorName(a)||"—")+"</b></td>"
+    +"<td>"+esc(ACT_NAMES[a.action]||a.action)+"</td><td>"+esc(actEntity(a))+"</td>"
+    +"<td>"+esc(actSchool(a)||"—")+"</td><td class='muted'>"+esc(actDetailsText(a))+"</td></tr>").join("")
+    ||'<tr><td colspan="7" class="emptyState">لا نتائج مطابقة للفلاتر.</td></tr>';
+  const ca=$("actCheckAll"); if(ca)ca.checked=list.length>0&&list.every(a=>actSelected.has(a.id));
+};
+window.actClearSelection=function(){actSelected.clear();actDraw();};
+window.actToggle=function(id,on){ if(on)actSelected.add(id); else actSelected.delete(id); actDraw(); };
+window.actSelectAll=function(){ actApplyFilters().forEach(a=>actSelected.add(a.id)); actDraw(); };
+window.actClearFilters=function(){ actF={user:"",action:"",entity:"",school:"",from:"",to:"",q:""};
+  if(window._actContainer)renderActivityPro(window._actContainer); };
+window.renderAdminActivity=function(){ renderActivityPro($("adminContent")); };
+window.exportActivity=function(){ actExport("csv"); };
+window.loadActivity=async function(){
+  const view=$("activityView"); if(!view)return;
+  let box=$("activityProBox");
+  if(!box){ box=document.createElement("div"); box.id="activityProBox"; box.className="card";
+    box.innerHTML='<h3>🧾 سجل النشاط — تتبع احترافي</h3><div id="activityProInner"></div>';
+    view.appendChild(box);
+    const old=view.querySelector(".card"); if(old&&old!==box)old.classList.add("hidden"); }
+  $("activityProInner").innerHTML='<div class="loadingState"><span class="spinner"></span> جارٍ تحميل سجل النشاط...</div>';
+  await loadActivityData();
+  renderActivityPro($("activityProInner"));
+};
+
+
+/* ===== نافذة خيارات بعد حفظ الزيارة ===== */
+window.showPostSaveOptions=function(v,isNew){
+  if(!v)return;
+  const visit=visits.find(x=>x.id===v.id)||v;
+  const priv=visitTypeOf(visit)==="school";
+  const email=String(visit.form_data?.specialist_email||(priv?visit.form_data?.f_2_3:"")||"").trim();
+  const canShare=APP_CONFIG.settings.features.sharePdf&&hasPerm("sharePdf");
+  const canEmail=email&&APP_CONFIG.settings.features.specialistEmail&&hasPerm("specialistEmail");
+  const old=$("postSaveModal"); if(old)old.remove();
+  const m=document.createElement("div"); m.id="postSaveModal"; m.className="modalOverlay no-print";
+  m.setAttribute("role","dialog"); m.setAttribute("aria-modal","true"); m.setAttribute("aria-label","خيارات بعد حفظ الزيارة");
+  m.innerHTML='<div class="modalBox" style="text-align:center">'
+   +'<div style="font-size:2.2rem" aria-hidden="true">✅</div>'
+   +'<h3 style="margin:6px 0">'+(isNew?"حُفظت الزيارة بنجاح":"حُفظت تعديلات الزيارة بنجاح")+"</h3>"
+   +'<p class="muted">'+esc(visit.school_name||"")+(visit.specialist_name?" — "+esc(visit.specialist_name):"")
+   +(visit.visit_date?" — "+esc(visit.visit_date):"")
+   +(visit.percentage!=null?" — النسبة "+esc(visit.percentage)+"% ("+esc(visit.rating||"")+")":"")+"</p>"
+   +'<div style="display:grid;gap:10px;margin-top:14px">'
+   +(canShare?'<button type="button" id="psShare" style="font-size:1.15rem;padding:16px;font-weight:800">📤 مشاركة الزيارة PDF</button>':"")
+   +(canEmail?'<button type="button" id="psEmail" class="secondary" style="padding:13px">📧 إرسال بالإيميل إلى '+(priv?"مسؤول الأنظمة":"الأخصائي")+"</button>":"")
+   +'<button type="button" id="psPrint" class="secondary" style="padding:13px">🖨️ طباعة</button>'
+   +'<button type="button" id="psClose" class="ghost" style="padding:13px">إغلاق / العودة للسجل</button>'
+   +"</div></div>";
+  document.body.appendChild(m);
+  const close=()=>m.remove();
+  const sh=$("psShare"); if(sh){ sh.onclick=()=>{ close(); shareVisitPdf(visit); }; sh.focus(); }
+  const em=$("psEmail"); if(em)em.onclick=()=>{ close();
+    emailVisit({...visit,form_data:{...visit.form_data,specialist_email:email}}); };
+  $("psPrint").onclick=()=>{ close();
+    document.querySelectorAll("#formFields details").forEach(d=>d.open=true);
+    setTimeout(()=>window.print(),80); };
+  $("psClose").onclick=()=>{ close(); show("registryView"); renderVisits(); };
+  m.addEventListener("click",e=>{ if(e.target===m)close(); });
+};
+
+/* ===== مستجدات النظام والتحديث التلقائي ===== */
+const CHANGELOG={
+ "2026.12.21-13":["50 ثيمًا جاهزًا في لوحة تحكم الأدمن مع تعديل وحفظ ثيمات مخصصة.",
+  "إدراج أكثر من شعار في الموقع وشاشة الدخول ورأس التقارير وتذييلها مع الموضع والحجم دون تمديد.",
+  "سجل نشاط احترافي: فلترة متقدمة وتحديد وتصدير Excel/CSV وطباعة للمحدد أو المفلتر.",
+  "نافذة مستجدات عند فتح النظام وتحديث تلقائي عند توفر إصدار جديد.",
+  "نافذة خيارات بعد حفظ الزيارة: مشاركة PDF وإيميل وطباعة وعودة للسجل."],
+ "2026.12.21-12":["ملاحظة سبب عدم التفعيل الكامل عند اختيار جزئيًا أو لا لأي بند.",
+  "تنقيح بنود المدارس الخاصة إلى 20 بندًا إلكترونيًا بحد أقصى 40 نقطة."],
+ "2026.12.21-11":["حذف بنود المدارس الخاصة غير المتعلقة بالأنظمة الإلكترونية."],
+ "2026.12.21-10":["إضافة بنود قيد الطلبة والهيئات والمراسلات لاستمارة المدارس الخاصة."],
+ "2026.12.21-9":["تصنيف المدارس حكومية وخاصة، والخاصة زيارة مدرسية ببنود إلكترونية."],
+ "2026.12.21-8":["خطة الزيارات الأسبوعية والشهرية مع الاعتماد وتنبيه قبل يومي عمل."],
+ "2026.12.21-7":["إظهار الاسم بدل الإيميل والدور تحته، ودور مشرف + أدمن."]};
+let whatsNewShown=false;
+function showWhatsNew(extra){
+  if(whatsNewShown)return;
+  const seenVer=localStorage.getItem("seenWhatsNewVersion");
+  const seenCfg=Number(localStorage.getItem("seenConfigVersion")||0);
+  const items=CHANGELOG[APP_VERSION]||[];
+  const isNewVer=seenVer!==APP_VERSION;
+  const isNewCfg=CONFIG_VERSION>seenCfg;
+  if(!isNewVer&&!isNewCfg&&!extra)return;
+  whatsNewShown=true;
+  const old=$("whatsNewModal"); if(old)old.remove();
+  const m=document.createElement("div"); m.id="whatsNewModal"; m.className="modalOverlay no-print";
+  m.setAttribute("role","dialog"); m.setAttribute("aria-modal","true"); m.setAttribute("aria-label","مستجدات النظام");
+  let h='<div class="modalBox"><h3 style="margin-top:0">🔔 مستجدات النظام</h3>';
+  if(extra)h+="<p>"+esc(extra)+"</p>";
+  if(isNewVer&&items.length)h+="<p><b>إصدار "+esc(APP_VERSION)+":</b></p><ul style='line-height:1.9;margin:6px 0'>"
+    +items.map(i=>"<li>"+esc(i)+"</li>").join("")+"</ul>";
+  if(isNewCfg)h+="<p>عدّل مدير النظام إعدادات أو بنية الاستمارة أو الثيم أو الشعارات (إصدار إعدادات "+CONFIG_VERSION+")، وطُبّق التعديل عليك تلقائيًا.</p>";
+  const ann=APP_CONFIG?.settings?.announcement;
+  if(ann)h+="<p>📢 "+esc(ann)+"</p>";
+  h+='<div class="actions"><button type="button" id="wnUpdate">🔄 تحديث الآن</button>'
+    +'<button type="button" class="secondary" id="wnOk">فهمت</button></div></div>';
+  m.innerHTML=h; document.body.appendChild(m);
+  const done=()=>{ try{localStorage.setItem("seenWhatsNewVersion",APP_VERSION);
+    localStorage.setItem("seenConfigVersion",String(CONFIG_VERSION));}catch(_){}
+    m.remove(); };
+  $("wnOk").onclick=done;
+  $("wnUpdate").onclick=async()=>{ done();
+    try{ const reg=await navigator.serviceWorker?.getRegistration();
+      if(reg){ await reg.update(); if(reg.waiting)reg.waiting.postMessage({type:"SKIP_WAITING"}); } }catch(_){}
+    location.reload(); };
+  setTimeout(()=>$("wnOk")?.focus(),60);
+}
+const origApplyConfig=window.applyConfig;
+window.applyConfig=function(){ origApplyConfig();
+  const ann=APP_CONFIG?.settings?.announcement;
+  const b=$("appBanner");
+  if(b){ if(ann){b.innerHTML="📢 "+esc(ann);b.classList.remove("hidden");} else b.classList.add("hidden"); }
+  applyAppearance();
+  setTimeout(()=>showWhatsNew(),400);
+};
+if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
+  navigator.serviceWorker.getRegistration().then(async reg=>{
+    if(!reg)reg=await navigator.serviceWorker.register("sw.js").catch(()=>null);
+    if(!reg)return;
+    reg.update().catch(()=>{});
+    reg.addEventListener("updatefound",()=>{ const w=reg.installing; if(!w)return;
+      w.addEventListener("statechange",()=>{
+        if(w.state==="installed"&&navigator.serviceWorker.controller){
+          whatsNewShown=false;
+          showWhatsNew("يتوفر إصدار جديد من النظام، اضغط «تحديث الآن» لتطبيقه.");
+        } }); });
+  }).catch(()=>{});
+  let refreshing=false;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{
+    if(refreshing)return; refreshing=true; });
+}
+ensureLogoContainers(); renderLogos();
+})();
+
 </script>
 </body>
 </html>
