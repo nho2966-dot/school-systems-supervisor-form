@@ -293,7 +293,7 @@ input.valid{border-color:#1a7f64!important}
 <!-- البيانات الأساسية (للمدير) -->
 <div id="referenceView" class="hidden"><div class="card">
 <h3>إدارة البيانات الأساسية</h3>
-<div class="toolbar"><input type="search" id="refSearch" placeholder="بحث فوري: اسم المدرسة أو رمزها أو الأخصائي أو رقمه الوظيفي أو هاتفه...">
+<div class="toolbar"><select id="refWilayatFilter" aria-label="فرز البيانات الأساسية بالولاية"><option value="">كل الولايات</option></select><select id="refTypeFilter" aria-label="فرز البيانات الأساسية بالتصنيف"><option value="">كل التصنيفات</option><option>حكومية</option><option>خاصة</option></select><input type="search" id="refSearch" placeholder="بحث فوري: اسم المدرسة أو رمزها أو الأخصائي أو رقمه الوظيفي أو هاتفه...">
 <button type="button" id="templateBtn" class="secondary">⬇️ قالب Excel للاستيراد</button></div>
 <p id="refStatus" class="muted"></p>
 <div style="overflow-x:auto"><table><thead><tr><th>النوع</th><th>الاسم</th><th>الولاية/البريد</th><th>إجراءات</th></tr></thead>
@@ -431,9 +431,9 @@ input.valid{border-color:#1a7f64!important}
 <div id="planItemModal" class="modalOverlay hidden"><div class="modalBox">
 <h3 id="planItemTitle">➕ إضافة بند خطة</h3>
 <div class="row" style="border-top:none;padding-inline:0"><label for="piSupervisor">المشرف</label><select id="piSupervisor"></select></div>
-<div class="row" style="padding-inline:0"><label for="piSchool">المدرسة</label><input id="piSchool" list="planSchoolList" autocomplete="off" placeholder="ابحث فوريًا باسم المدرسة أو رمزها"><datalist id="planSchoolList"></datalist></div>
-<div class="row" style="padding-inline:0"><label for="piSchoolType">تصنيف المدرسة / نوع الزيارة</label><select id="piSchoolType"><option>حكومية</option><option>خاصة</option></select><span class="muted" id="piVisitTypeHint"></span></div>
-<div class="row" style="padding-inline:0"><label for="piWilayat">الولاية</label><input id="piWilayat" autocomplete="off"></div>
+<div class="row" style="padding-inline:0"><label for="piWilayat">الولاية</label><select id="piWilayat"><option value="">كل الولايات</option></select></div>
+<div class="row" style="padding-inline:0"><label for="piSchoolType">تصنيف المدرسة / نوع الزيارة</label><select id="piSchoolType"><option value="">الكل</option><option>حكومية</option><option>خاصة</option></select><span class="muted" id="piVisitTypeHint"></span></div>
+<div class="row" style="padding-inline:0"><label for="piSchool">المدرسة</label><input id="piSchool" list="planSchoolList" autocomplete="off" placeholder="ابحث فوريًا باسم المدرسة أو رمزها داخل المفلتر"><datalist id="planSchoolList"></datalist><span class="muted" id="piSchoolCount"></span></div>
 <div class="row" style="padding-inline:0"><label for="piSpecialist">الأخصائي</label><input id="piSpecialist" list="planSpecList" autocomplete="off" placeholder="ابحث فوريًا باسم الأخصائي أو رقمه الوظيفي أو هاتفه"><datalist id="planSpecList"></datalist></div>
 <div class="row" style="padding-inline:0"><label for="piDate">تاريخ الزيارة</label><input id="piDate" type="date"></div>
 <div class="row" style="padding-inline:0"><label for="piTime">الوقت (اختياري)</label><input id="piTime" type="time"></div>
@@ -587,11 +587,11 @@ const REASON_CATS=["نقص أجهزة/بنية","ضعف شبكة/إنترنت","
 function needsReason(kind,val){ return (kind==="duty"&&(val==="جزئيًا"||val==="لا"))||(kind==="check"&&val==="لا"); }
 function reasonText(r){ if(!r) return ""; return [r.cat,r.text].filter(x=>String(x||"").trim()).join(" — "); }
 function itemReason(data,si,ii){ return data?.item_reasons?.[si+"_"+ii]||null; }
-const APP_VERSION="2026.12.21-17";
+const APP_VERSION="2026.12.21-18";
 const DEFAULT_SECTIONS=JSON.parse(JSON.stringify(SECTIONS));
 const DEFAULT_PRIVATE_SECTIONS=JSON.parse(JSON.stringify(PRIVATE_SECTIONS));
 let currentVisitType="specialist";
-function normSchoolType(v){ return String(v||"").includes("خاص")?"خاصة":"حكومية"; }
+function normSchoolType(v){ const t=String(v||"").trim().toLowerCase(); return (t.includes("خاص")||t.includes("أهلي")||t.includes("اهلي")||t.includes("private"))?"خاصة":"حكومية"; }
 function typeOfSchoolType(t){ return normSchoolType(t)==="خاصة"?"school":"specialist"; }
 function schoolTypeOfData(d){ return normSchoolType(d?.school_type||d?.f_1_4); }
 function visitTypeOf(v){ return v?.form_data?.visit_type||typeOfSchoolType(schoolTypeOfData(v?.form_data)); }
@@ -681,7 +681,7 @@ function fieldHtml(si, ii, label, type){
   const isPrincipal = opts.principal!==undefined ? opts.principal
     : (PRINCIPAL_ITEMS.has(key)||(PRINCIPAL_SECTIONS.has(si)&&(type==="duty"||type==="check")));
   const badge = isPrincipal ? PRINCIPAL_BADGE : "";
-  const HINTS={"1_3":"اختر الولاية أولًا لتُفرز المدارس بناءً عليها","2_6":"عند «نعم» تظهر بطاقات الانتداب الديناميكية في القسم التالي","0_1":"يُحسب تلقائيًا من زيارات المدرسة في العام الدراسي"};
+  const HINTS={"1_3":"اختر الولاية والتصنيف أولًا لتُفرز المدارس بناءً عليهما","1_4":"يُفرز مع الولاية؛ الخاصة تتحول إلى زيارة مدرسية","2_6":"عند «نعم» تظهر بطاقات الانتداب الديناميكية في القسم التالي","0_1":"يُحسب تلقائيًا من زيارات المدرسة في العام الدراسي"};
   const isReq=!!(APP_CONFIG.required||{})[id];
   const wide=(type==="duty"||type==="check"||type==="long"||key==="1_0"||key==="2_0");
   const wrap = inner => `<div class="row ${wide?"field-wide":"field-short"}" id="row_${key}"><label for="${id}">${esc(label)}${badge}${isReq?' <span class="reqStar" title="حقل إلزامي">*</span>':""}${HINTS[key]?`<span class="fieldHint">${HINTS[key]}</span>`:""}</label>${inner}</div>`;
@@ -696,8 +696,8 @@ function fieldHtml(si, ii, label, type){
   if(key==="1_0") return wrap(comboHtml(id,"school","ابحث فوريًا باسم المدرسة أو رمزها"));
   if(key==="1_1") return wrap(comboHtml(id,"code","اكتب رمز المدرسة للفرز والتعبئة الفورية"));
   if(key==="1_2") return wrap(segHtml(id,["ذكور","إناث","مختلط","أخرى"]));
-  if(key==="1_3") return wrap(`<select id="${id}"><option value="">كل الولايات</option>${optionsHtml(WILAYATS)}</select><span class="muted">اختر الولاية أولًا لتُفرز المدارس بناءً عليها</span>`);
-  if(key==="1_4") return wrap(segHtml(id,["حكومية","خاصة"])+`<span class="muted">الخاصة تتحول تلقائيًا إلى زيارة مدرسية ببنودها الخاصة</span>`);
+  if(key==="1_3") return wrap(`<select id="${id}"><option value="">كل الولايات</option>${optionsHtml(WILAYATS)}</select><span class="muted">تُفرز المدارس بالولاية والتصنيف معًا</span>`);
+  if(key==="1_4") return wrap(segHtml(id,[["","الكل"],"حكومية","خاصة"])+`<span class="muted">تُفرز المدارس بالتصنيف والولاية معًا؛ الخاصة زيارة مدرسية ببنودها</span>`);
   if(currentVisitType==="school"&&key==="7_2") return wrap(`<input id="${id}" type="number" readonly title="يُحسب تلقائيًا: الفعلي − البوابة" style="background:var(--bg);font-weight:bold"><span class="muted">يُحسب تلقائيًا (الفعلي − البوابة)</span>`);
   if(key==="2_0") return wrap(comboHtml(id,"specialist",currentVisitType==="school"?"ابحث فوريًا باسم مسؤول الأنظمة أو هاتفه":"ابحث فوريًا باسم الأخصائي أو رقمه الوظيفي أو هاتفه"));
   if(key==="2_1"&&currentVisitType!=="school") return wrap(comboHtml(id,"emp","اكتب الرقم الوظيفي للفرز والتعبئة الفورية"));
@@ -751,7 +751,7 @@ function buildForm(){
         + `<div class="dynActions no-print"><button type="button" class="secondary" onclick="addSecondment()">➕ إضافة بطاقة انتداب</button></div>`
         + sec[1].map((_,ii)=>`<input type="hidden" id="f_3_${ii}">`).join("");
     } else {
-    const order=si===1?[3,0,1,2,4].filter(i=>sec[1][i]):sec[1].map((_,i)=>i);
+    const order=si===1?[3,4,0,1,2].filter(i=>sec[1][i]):sec[1].map((_,i)=>i);
     order.forEach(ii=>{ const it=sec[1][ii]; if(it[2]?.disabled) return; html += fieldHtml(si,ii,it[0],it[1]);
       if(si===2&&ii===0&&currentVisitType!=="school") html += `<div class="row field-wide hidden" id="profileHintRow"><span class="profileHint" id="profileHint"></span></div>`
         +`<div class="row field-short"><label for="specialistEmail">البريد الإلكتروني للأخصائي (اختياري، لإرسال نتيجة الزيارة)</label><input id="specialistEmail" type="email" dir="ltr" placeholder="specialist@example.com"></div>`
@@ -789,8 +789,9 @@ function buildForm(){
 /* ===== حقول ديناميكية: انتداب/توعية/شواهد + ملف أخصائي دائم ===== */
 let dynSecondments=[], dynAwareness=[], dynEvidence={}, profileLoadedFor="";
 function segHtml(id,options,cls,kind){
-  return `<select id="${id}" class="hidden ${cls||""}" ${kind?`data-kind="${kind}"`:""} aria-hidden="true" tabindex="-1">${optionsHtml(["",...options])}</select>`
-   +`<span class="seg no-print" role="group" aria-label="اختر قيمة">${options.map(o=>`<button type="button" data-seg-for="${id}" data-seg-val="${esc(o)}" aria-pressed="false">${esc(o)}</button>`).join("")}</span>`;
+  const pairs=options.map(o=>Array.isArray(o)?o:[o,o]);
+  return `<select id="${id}" class="hidden ${cls||""}" ${kind?`data-kind="${kind}"`:""} aria-hidden="true" tabindex="-1">${optionsHtml(["",...pairs.map(p=>p[0]).filter(Boolean)])}</select>`
+   +`<span class="seg no-print" role="group" aria-label="اختر قيمة">${pairs.map(p=>`<button type="button" data-seg-for="${id}" data-seg-val="${esc(p[0])}" aria-pressed="false">${esc(p[1])}</button>`).join("")}</span>`;
 }
 function syncSegs(){ document.querySelectorAll("[data-seg-for]").forEach(b=>{
   const el=$(b.dataset.segFor); b.setAttribute("aria-pressed",el&&el.value===b.dataset.segVal?"true":"false");
@@ -1232,14 +1233,14 @@ async function loadReference(){
   refreshReferenceCombos();
 }
 function switchVisitType(newType,preserve){
-  if(newType===currentVisitType){ if($("f_1_4")) $("f_1_4").value=newType==="school"?"خاصة":"حكومية"; recalc(); return; }
+  if(newType===currentVisitType){ if($("f_1_4")&&$("f_1_4").value) $("f_1_4").value=newType==="school"?"خاصة":"حكومية"; recalc(); renderReferenceHints(); return; }
   const old=preserve?collectForm():{};
   const keep={}; ["f_0_0","f_0_2","f_0_3","f_1_0","f_1_1","f_1_2","f_1_3","recommendations","final_recommendation","next_visit_date","signatures","attachments","sig1name","sig1date","sig2name","sig2date","secondments","awareness_programs","evidence","f_2_6","f_3_0","f_3_1","f_3_2","f_3_3","f_3_4","f_3_5","f_3_6","f_3_7","f_3_8","specialist_email","specialist_phone"].forEach(k=>{ if(old[k]!==undefined) keep[k]=old[k]; });
   keep.f_1_4=newType==="school"?"خاصة":"حكومية";
   if(old.f_2_0) keep.f_2_0=old.f_2_0;
   currentVisitType=newType;
   useStructure(sectionsForType(newType),newType);
-  applyForm(keep); updateVisitNumber(); recalc();
+  applyForm(keep); updateVisitNumber(); recalc(); refreshReferenceCombos(); syncSegs();
   toast(newType==="school"?"مدرسة خاصة: تحوّلت الزيارة إلى «زيارة مدرسية» ببنودها الخاصة.":"مدرسة حكومية: زيارة أخصائي أنظمة مدرسية.");
 }
 function fillFromRecord(d){
@@ -1264,7 +1265,7 @@ function fillFromRecord(d){
   recalc();
   if(d.health_detail&&$("healthDetail")) $("healthDetail").value=d.health_detail;
   applySpecialistProfileData(d);
-  recalc(); updateVisitNumber();
+  recalc(); updateVisitNumber(); syncSegs(); refreshReferenceCombos();
 }
 function autofill(kind,value){
   if(kind==="school"){
@@ -1429,14 +1430,21 @@ function refreshSpecialistList(specs){
   if(openComboKind==="specialist") renderCombo("specialist",false);
 }
 function selectedWilayat(){ return String($("f_1_3")?.value||"").trim(); }
-function visibleSchools(ignoreWilayat){
+function selectedSchoolType(){ const v=String($("f_1_4")?.value||"").trim(); return v?normSchoolType(v):""; }
+function specialistSchoolType(d){
+  if(d?.school_type) return normSchoolType(d.school_type);
+  const sch=referenceRecords.find(r=>r.kind==="school"&&((d?.school_code&&String(r.data.school_code||"").trim()===String(d.school_code).trim())||(d?.school_name&&r.data.school_name===d.school_name)));
+  return normSchoolType(sch?.data.school_type);
+}
+function visibleSchools(ignoreFilters){
   let schools=referenceRecords.filter(r=>r.kind==="school"&&r.data.active!==false);
   if(typeof assignedSchools!=="undefined"&&assignedSchools.length&&typeof isAdminUser==="function"&&!isAdminUser()){
     const keys=new Set(assignedSchools.flatMap(a=>[a.school_key,a.school_name]));
     schools=schools.filter(r=>keys.has(r.external_key)||keys.has(r.data.school_name));
   }
-  const w=ignoreWilayat?"":selectedWilayat();
+  const w=ignoreFilters?"":selectedWilayat(), t=ignoreFilters?"":selectedSchoolType();
   if(w) schools=schools.filter(r=>String(r.data.wilayat||"").trim()===w);
+  if(t) schools=schools.filter(r=>normSchoolType(r.data.school_type)===t);
   return schools.sort((a,b)=>String(a.data.school_name||"").localeCompare(String(b.data.school_name||""),"ar"));
 }
 function specialistWilayat(d){
@@ -1450,8 +1458,9 @@ function visibleSpecialists(){
     const keys=new Set(assignedSchools.flatMap(a=>[a.school_key,a.school_name]));
     specs=specs.filter(r=>keys.has(r.data.school_name)||keys.has(r.data.school_code));
   }
-  const w=specialistScope?"":selectedWilayat();
+  const w=specialistScope?"":selectedWilayat(), t=specialistScope?"":selectedSchoolType();
   if(w) specs=specs.filter(r=>specialistWilayat(r.data)===w);
+  if(t) specs=specs.filter(r=>specialistSchoolType(r.data)===t);
   return specs.slice().sort((a,b)=>String(a.data.specialist_name||a.data.coordinator_name||"").localeCompare(String(b.data.specialist_name||b.data.coordinator_name||""),"ar"));
 }
 function normDigits(x){ return String(x||"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)); }
@@ -1483,14 +1492,15 @@ function comboRecords(kind){
 }
 function renderReferenceHints(){
   const sh=$("schoolRefHint"),ph=$("specialistRefHint"); if(!sh&&!ph) return;
-  const w=selectedWilayat(),nSch=visibleSchools().length,nAll=visibleSchools(true).length,nSpec=visibleSpecialists().length;
+  const w=selectedWilayat(),t=selectedSchoolType(),nSch=visibleSchools().length,nAll=visibleSchools(true).length,nSpec=visibleSpecialists().length;
   const scoped=!!specialistScope;
   const err=referenceLoadState.status==="error"
     ? `<span class="error">تعذّر تحميل البيانات الأساسية: ${esc(referenceLoadState.error)}</span><button type="button" class="secondary refRetry" onclick="loadReference()">إعادة المحاولة</button>` : "";
   const loading=referenceLoadState.status==="loading"?"جارٍ تحميل البيانات الأساسية... ":"";
-  if(sh) sh.innerHTML=err||(loading+(w?`مدارس ولاية ${esc(w)}: <b>${nSch}</b> من ${nAll}`:`المدارس المحمّلة (كل الولايات): <b>${nSch}</b>`)
-    +` — البحث فوري مع كل حرف باسم المدرسة أو رمزها.`);
-  if(ph) ph.innerHTML=err||(loading+`الأخصائيون: <b>${nSpec}</b>${scoped?" (أخصائيو المدرسة المختارة)":w?" (في ولاية "+esc(w)+")":""} — البحث فوري مع كل حرف بالاسم أو الرقم الوظيفي أو الهاتف.`);
+  const scopeTxt=t&&w?`مدارس ${esc(t)} في ${esc(w)}`:t?`مدارس ${esc(t)} (كل الولايات)`:w?`مدارس ولاية ${esc(w)} (كل التصنيفات)`:"";
+  if(sh) sh.innerHTML=err||(loading+(scopeTxt?`${scopeTxt}: <b>${nSch}</b> من ${nAll}`:`المدارس المحمّلة (كل الولايات والتصنيفات): <b>${nSch}</b>`)
+    +` — البحث فوري مع كل حرف باسم المدرسة أو رمزها داخل المفلتر.`);
+  if(ph) ph.innerHTML=err||(loading+`${currentVisitType==="school"?"مسؤولو الأنظمة":"الأخصائيون"}: <b>${nSpec}</b>${scoped?" (في المدرسة المختارة)":scopeTxt?" ("+scopeTxt.replace(/^مدارس /,"")+")":""} — البحث فوري مع كل حرف بالاسم أو الرقم الوظيفي أو الهاتف.`);
 }
 function refreshReferenceCombos(){
   const schoolVal=String($("f_1_0")?.value||"").trim();
@@ -1599,16 +1609,18 @@ document.addEventListener("input",e=>{
   renderCombo(kind,false); /* فرز فوري مع كل حرف أو رقم */
 });
 document.addEventListener("change",e=>{
-  if(e.target.id!=="f_1_3") return;
-  const w=selectedWilayat();
+  if(e.target.id!=="f_1_3"&&e.target.id!=="f_1_4") return;
+  const w=selectedWilayat(),t=selectedSchoolType();
   const schoolVal=String($("f_1_0")?.value||"").trim();
   const sch=schoolVal?referenceRecords.find(r=>r.kind==="school"&&(r.external_key===selectedSchoolKey||r.data.school_name===schoolVal)):null;
-  if(w&&sch&&String(sch.data.wilayat||"").trim()&&String(sch.data.wilayat).trim()!==w){
+  const badW=w&&sch&&String(sch.data.wilayat||"").trim()&&String(sch.data.wilayat).trim()!==w;
+  const badT=t&&sch&&normSchoolType(sch.data.school_type)!==t;
+  if(badW||badT){
     ["f_1_0","f_1_1","f_1_2","f_2_0"].forEach(id=>{ if($(id)) $(id).value=""; });
     if($("specialistEmail")) $("specialistEmail").value="";
     if($("specialistPhone")) $("specialistPhone").value="";
     selectedSchoolKey=""; selectedSpecialistKey=""; specialistScope=null;
-    toast("المدرسة السابقة ليست في ولاية "+w+" — مُسحت، اختر مدرسة من مدارس الولاية.");
+    toast("المدرسة السابقة لا تطابق "+(badT?"تصنيف "+t:"")+(badT&&badW?" و":"")+(badW?"ولاية "+w:"")+" — مُسحت، اختر مدرسة من القائمة المفلترة.");
     if(typeof updateVisitNumber==="function") updateVisitNumber();
   }
   renderReferenceHints();
@@ -1967,13 +1979,14 @@ function applyForm(data){
     if(QUALIFICATIONS.includes(parts[0])) $("qualSel").value=parts[0];
     if(SPECIALIZATIONS.includes(parts[1])) $("specSel").value=parts[1]; }
   if($("f_2_5")&&!$("f_2_5").value) $("f_2_5").value="جيدة";
-  if($("f_1_4")&&!$("f_1_4").value) $("f_1_4").value=schoolTypeOfData(data);
+  if($("f_1_4")&&!$("f_1_4").value&&data.f_1_4===undefined) $("f_1_4").value=schoolTypeOfData(data);
   recalc();
   if(data.healthDetail&&$("healthDetail")) $("healthDetail").value=data.healthDetail;
   if(data.healthOther&&$("healthOther")) $("healthOther").value=data.healthOther;
   if(data.healthNotes&&$("healthNotes")) $("healthNotes").value=data.healthNotes;
   applyDynamicFromData(data);
-  recalc(); updateComparison(); updatePrevRecs();
+  recalc(); updateComparison(); updatePrevRecs(); syncSegs();
+  if(typeof refreshReferenceCombos==="function") refreshReferenceCombos();
 }
 function setReadOnly(ro){ readOnly=ro;
   document.querySelectorAll("#formFields input,#formFields select,#formFields textarea,#formFields button").forEach(el=>el.disabled=ro);
@@ -2326,13 +2339,20 @@ async function loadReference(){
 }
 function renderReferenceAdmin(){ const body=$("refBody"); if(!body) return;
   const q=($("refSearch")?.value||"").trim();
-  const list=referenceRecords.filter(r=>!q||matchesQuery(q,[r.data.school_name,r.data.school_code,r.data.wilayat,
+  const wf=$("refWilayatFilter"),tf=$("refTypeFilter");
+  if(wf&&wf.options.length<=1) WILAYATS.forEach(w=>{ const o=document.createElement("option"); o.value=w; o.textContent=w; wf.appendChild(o); });
+  const wSel=wf?.value||"",tSel=tf?.value||"";
+  const recWilayat=r=>r.kind==="school"?String(r.data.wilayat||"").trim():specialistWilayat(r.data);
+  const recType=r=>r.kind==="school"?normSchoolType(r.data.school_type):specialistSchoolType(r.data);
+  const list=referenceRecords.filter(r=>(!wSel||recWilayat(r)===wSel)&&(!tSel||recType(r)===tSel))
+    .filter(r=>!q||matchesQuery(q,[r.data.school_name,r.data.school_code,r.data.wilayat,
       r.data.specialist_name,r.data.coordinator_name,r.data.employee_number,phoneOf(r.data),r.external_key].filter(Boolean).join(" ")))
     .sort((a,b)=>(a.kind===b.kind?0:a.kind==="school"?-1:1)
       ||String(a.data.school_name||"").localeCompare(String(b.data.school_name||""),"ar")
       ||String(a.data.specialist_name||"").localeCompare(String(b.data.specialist_name||""),"ar"));
   const nSch=list.filter(r=>r.kind==="school").length,nSpec=list.length-nSch;
-  $("refStatus").textContent="عدد السجلات: "+list.length+" ("+nSch+" مدرسة، "+nSpec+" أخصائيًا)";
+  $("refStatus").textContent="عدد السجلات: "+list.length+" ("+nSch+" مدرسة، "+nSpec+" أخصائيًا) من "+referenceRecords.length
+    +((wSel||tSel)?" — مفلترة بـ"+[tSel,wSel].filter(Boolean).join(" / "):"");
   body.innerHTML=list.map(r=>`<tr><td>${r.kind==="school"?"مدرسة":"أخصائي"}</td><td>${esc(r.kind==="school"?r.data.school_name||r.external_key:r.data.specialist_name||r.external_key)}</td>
    <td>${esc(r.kind==="school"
      ?normSchoolType(r.data.school_type)+" — "+(r.data.wilayat||"")+" — أخصائيون: "+specialistsOfSchool(r.data).length
@@ -2777,6 +2797,8 @@ $("backupBtn").onclick=backupJson;
 $("summaryPrintBtn").onclick=printSummary;
 $("templateBtn").onclick=downloadTemplate; $("templateBtn2").onclick=downloadTemplate;
 $("refSearch").addEventListener("input",renderReferenceAdmin);
+$("refWilayatFilter")?.addEventListener("change",renderReferenceAdmin);
+$("refTypeFilter")?.addEventListener("change",renderReferenceAdmin);
 FILTER_IDS.forEach(id=>{
   $(id).addEventListener("change",()=>{ regPage=1;
     if(id==="filterWilayat"){ populateFilters(); }
@@ -2810,7 +2832,9 @@ document.addEventListener("change",e=>{
     }
     e.target.dataset.prev=e.target.value;
   }
-  if(e.target.id==="f_1_4"){ switchVisitType(typeOfSchoolType(e.target.value),true); formDirty=true; saveDraft(); }
+  if(e.target.id==="f_1_4"){ if(e.target.value) switchVisitType(typeOfSchoolType(e.target.value),true);
+    else { renderReferenceHints(); if(openComboKind) renderCombo(openComboKind,true); }
+    formDirty=true; saveDraft(); }
   if(e.target.id==="attachInput"){
   const files=[...e.target.files];
   for(const f of files){ if(f.size>10*1024*1024){ toast("الملف "+f.name+" أكبر من 10MB.",true); continue; } pendingFiles.push(f); }
@@ -3604,6 +3628,18 @@ function planSchoolInfo(name){
   const spec=referenceRecords.find(r=>r.kind==="specialist"&&(r.data.school_name===name||(sch&&r.data.specialist_name===sch.data.specialist_name)));
   return {wilayat:sch?.data.wilayat||spec?.data.wilayat||"",specialist:sch?.data.coordinator_name||sch?.data.specialist_name||spec?.data.specialist_name||"",schoolType:normSchoolType(sch?.data.school_type)};
 }
+function refreshPlanSchoolLists(){
+  const w=$("piWilayat")?.value||"",t=$("piSchoolType")?.value||"";
+  const schools=visibleSchools(true).filter(r=>(!w||String(r.data.wilayat||"").trim()===w)&&(!t||normSchoolType(r.data.school_type)===t));
+  if($("planSchoolList")) $("planSchoolList").innerHTML=schools
+    .map(r=>'<option value="'+esc(r.data.school_name||"")+'" label="'+esc([r.data.school_code?"رمز "+r.data.school_code:"",r.data.wilayat,normSchoolType(r.data.school_type)].filter(Boolean).join(" — "))+'">').join("");
+  if($("piSchoolCount")) $("piSchoolCount").textContent=(t&&w?`مدارس ${t} في ${w}`:t?`مدارس ${t}`:w?`مدارس ولاية ${w}`:"كل المدارس")+`: ${schools.length} من ${visibleSchools(true).length}`;
+  const specs=referenceRecords.filter(r=>r.kind==="specialist"&&r.data.active!==false
+    &&(!w||specialistWilayat(r.data)===w)&&(!t||specialistSchoolType(r.data)===t));
+  if($("planSpecList")) $("planSpecList").innerHTML=specs
+    .map(r=>'<option value="'+esc(r.data.specialist_name||r.data.coordinator_name||"")+'" label="'+esc([r.data.school_name,r.data.employee_number?"رقم وظيفي "+r.data.employee_number:"",phoneOf(r.data)?"هاتف "+phoneOf(r.data):""].filter(Boolean).join(" — "))+'">').join("");
+  if($("piVisitTypeHint")) $("piVisitTypeHint").textContent=t==="خاصة"?"زيارة مدرسية":t==="حكومية"?"زيارة أخصائي أنظمة مدرسية":"يُحدد نوع الزيارة باختيار المدرسة";
+}
 function openPlanItem(id){
   planEditingId=id||null;
   const it=id?planItems.find(x=>x.id===id):null;
@@ -3611,12 +3647,12 @@ function openPlanItem(id){
   supSel.innerHTML=profilesAll.filter(p=>p.is_active).map(p=>'<option value="'+p.id+'">'+esc(displayName(p))+"</option>").join("");
   supSel.value=it?.supervisor_id||planTargetSup()||currentUser.id;
   supSel.disabled=!planManager();
-  $("planSchoolList").innerHTML=visibleSchools(true)
-    .map(r=>'<option value="'+esc(r.data.school_name||"")+'" label="'+esc([r.data.school_code?"رمز "+r.data.school_code:"",r.data.wilayat].filter(Boolean).join(" — "))+'">').join("");
-  $("planSpecList").innerHTML=referenceRecords.filter(r=>r.kind==="specialist"&&r.data.active!==false)
-    .map(r=>'<option value="'+esc(r.data.specialist_name||r.data.coordinator_name||"")+'" label="'+esc([r.data.employee_number?"رقم وظيفي "+r.data.employee_number:"",phoneOf(r.data)?"هاتف "+phoneOf(r.data):""].filter(Boolean).join(" — "))+'">').join("");
+  const pw=$("piWilayat");
+  if(pw&&pw.options.length<=1) WILAYATS.forEach(w=>{ const o=document.createElement("option"); o.value=w; o.textContent=w; pw.appendChild(o); });
   $("planGoalList").innerHTML=PLAN_GOALS.map(g=>'<option value="'+esc(g)+'">').join("");
-  $("piSchool").value=it?.school_name||""; $("piWilayat").value=it?.wilayat||""; if($("piSchoolType")) $("piSchoolType").value=schoolTypeByName(it?.school_name||""); planItemSchoolChanged();
+  $("piSchool").value=it?.school_name||""; $("piWilayat").value=it?.wilayat||"";
+  if($("piSchoolType")) $("piSchoolType").value=it?.school_name?schoolTypeByName(it.school_name):"";
+  refreshPlanSchoolLists(); planItemSchoolChanged();
   $("piSpecialist").value=it?.specialist_name||"";
   $("piDate").value=it?.visit_date||planCurrentPeriod().start;
   $("piTime").value=it?.visit_time?String(it.visit_time).slice(0,5):"";
@@ -3632,10 +3668,20 @@ function openPlanItem(id){
   $("planItemModal").classList.remove("hidden");
 }
 function planItemSchoolChanged(){ const info=planSchoolInfo($("piSchool").value.trim());
-  if(info.wilayat) $("piWilayat").value=info.wilayat;
-  if($("piSchoolType")) $("piSchoolType").value=info.schoolType;
-  if($("piVisitTypeHint")) $("piVisitTypeHint").textContent=info.schoolType==="خاصة"?"زيارة مدرسية":"زيارة أخصائي أنظمة مدرسية";
+  const known=referenceRecords.some(r=>r.kind==="school"&&(r.data.school_name===$("piSchool").value.trim()||String(r.data.school_code||"")===$("piSchool").value.trim()));
+  if(known){ if(info.wilayat) $("piWilayat").value=info.wilayat;
+    if($("piSchoolType")) $("piSchoolType").value=info.schoolType; }
+  refreshPlanSchoolLists();
   if(info.specialist&&!$("piSpecialist").value) $("piSpecialist").value=info.specialist; }
+function planFilterChanged(){
+  const name=$("piSchool").value.trim(),w=$("piWilayat").value,t=$("piSchoolType").value;
+  const sch=name?referenceRecords.find(r=>r.kind==="school"&&r.data.school_name===name):null;
+  if(sch&&((w&&String(sch.data.wilayat||"").trim()!==w)||(t&&normSchoolType(sch.data.school_type)!==t))){
+    $("piSchool").value=""; $("piSpecialist").value="";
+    toast("المدرسة السابقة لا تطابق الفرز الحالي — مُسحت، اختر مدرسة من القائمة المفلترة.");
+  }
+  refreshPlanSchoolLists();
+}
 async function savePlanItem(){
   const supId=$("piSupervisor").value,school=$("piSchool").value.trim(),date=$("piDate").value;
   if(!supId||!school||!date){ $("planItemStatus").textContent="المشرف والمدرسة وتاريخ الزيارة حقول لازمة."; return; }
@@ -3872,6 +3918,8 @@ $("planImportFile").addEventListener("change",e=>{ if(e.target.files[0]) handleP
 $("planItemSaveBtn").onclick=savePlanItem;
 $("piSchool").addEventListener("change",planItemSchoolChanged);
 $("piSchool").addEventListener("input",planItemSchoolChanged);
+$("piWilayat")?.addEventListener("change",planFilterChanged);
+$("piSchoolType")?.addEventListener("change",planFilterChanged);
 
 /* ================= المستخدمون والصلاحيات ================= */
 const PERMS=[["createVisit","إنشاء زيارة"],["editOwn","تعديل زيارته"],["deleteOwn","حذف زيارته ضمن السماحية"],
@@ -4634,6 +4682,7 @@ window.showPostSaveOptions=function(v,isNew){
 
 /* ===== مستجدات النظام والتحديث التلقائي ===== */
 const CHANGELOG={
+ "2026.12.21-18":["فرز المدارس بالولاية والتصنيف (حكومية/خاصة/الكل) معًا من أعلى قسم بيانات المدرسة، ومؤشر عدد يعكس المفلتر بدقة، وفرز الأخصائيين تبعًا لذلك في الاستمارة وخطة الزيارات وإدارة البيانات الأساسية."],
  "2026.12.21-17":["تنظيم الحقول ديناميكيًا: بطاقات انتداب قابلة للإضافة والحذف والنسخ بدل 9 حقول مكررة، وشرائح لبرامج التوعية والشواهد، وبطاقات مرتبة لخطة المتابعة.",
   "ملف أخصائي دائم: بيانات الأخصائي الشخصية وبطاقات انتدابه تُعبأ تلقائيًا عند اختياره في زيارة جديدة وتُحدّث عند الحفظ لتظهر في المرة التالية.",
   "أزرار اختيار مجزأة وعدّادات رقمية وتنقّل سريع بين الأقسام وشارة اكتمال لكل قسم.",
