@@ -324,6 +324,15 @@ td button,td .btn{white-space:nowrap}
  .statGrid{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
  #scoreBar{position:static}
 }
+
+/* شعار الوزارة يمين الترويسة والدخول */
+.ministryLogo{display:flex;justify-content:flex-start}
+.ministryLogo .plate{background:#fff;border-radius:10px;padding:5px 10px;display:inline-flex;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.ministryLogo img{width:auto;height:auto;object-fit:contain;display:block;max-width:min(var(--ohW,460px),46vw);max-height:min(var(--ohH,96px),64px)}
+#loginLogos .ministryLogo img{max-width:min(var(--ohW,460px),82%);max-height:min(var(--ohH,96px),84px)}
+#siteLogos{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:flex-start}
+@media(max-width:760px){.ministryLogo img{max-width:min(var(--ohW,460px),58vw);max-height:min(var(--ohH,96px),48px)}}
+@media print{#siteLogos,#loginLogos{display:none!important}}
 </style>
 </head>
 <body>
@@ -698,7 +707,7 @@ const REASON_CATS=["نقص أجهزة/بنية","ضعف شبكة/إنترنت","
 function needsReason(kind,val){ return (kind==="duty"&&(val==="جزئيًا"||val==="لا"))||(kind==="check"&&val==="لا"); }
 function reasonText(r){ if(!r) return ""; return [r.cat,r.text].filter(x=>String(x||"").trim()).join(" — "); }
 function itemReason(data,si,ii){ return data?.item_reasons?.[si+"_"+ii]||null; }
-const APP_VERSION="2026.12.21-19";
+const APP_VERSION="2026.12.21-20";
 const DEFAULT_SECTIONS=JSON.parse(JSON.stringify(SECTIONS));
 const DEFAULT_PRIVATE_SECTIONS=JSON.parse(JSON.stringify(PRIVATE_SECTIONS));
 let currentVisitType="specialist";
@@ -4445,8 +4454,9 @@ function renderLogos(){
   const oh=officialHeader();
   const ph=document.querySelector(".printHeader");
   if(ph){ ph.innerHTML=window.logosReportHtml(); ph.style.display=""; }
-  const sl=$("siteLogos"); if(sl){ sl.innerHTML=logoRow("header"); sl.style.display=sl.innerHTML?"":"none"; }
-  const ll=$("loginLogos"); if(ll){ ll.innerHTML=logoRow("login"); ll.style.display=ll.innerHTML?"":"none"; }
+  const ministry=(oh.enabled!==false&&OFFICIAL_SRC)?'<div class="ministryLogo" style="--ohW:'+(oh.width||460)+'px;--ohH:'+(oh.height||96)+'px"><span class="plate"><img src="'+OFFICIAL_SRC+'" alt="شعار سلطنة عُمان — وزارة التعليم، المديرية العامة للتعليم بمحافظة جنوب الباطنة"></span></div>':"";
+  const sl=$("siteLogos"); if(sl){ sl.innerHTML=ministry+logoRow("header"); sl.style.display=sl.innerHTML?"":"none"; }
+  const ll=$("loginLogos"); if(ll){ ll.innerHTML=ministry+logoRow("login"); ll.style.display=ll.innerHTML?"":"none"; }
   const pf=$("printFooterLogos"); if(pf)pf.innerHTML=logoRow("footer",true);
 }
 window.renderLogos=renderLogos;
@@ -4793,6 +4803,7 @@ window.showPostSaveOptions=function(v,isNew){
 
 /* ===== مستجدات النظام والتحديث التلقائي ===== */
 const CHANGELOG={
+ "2026.12.21-20":["شعار الوزارة بالترويسة الرسمية في الجهة اليمنى من ترويسة الموقع وشاشة الدخول بحجم متناسب مع الشاشة، قابل للتعطيل وتغيير الحجم من إدارة الشعارات."],
  "2026.12.21-19":["تنسيق أبعاد الموقع والاستمارات لجميع الشاشات: جوال ولوحي ومكتبي، عمودي وأفقي، دون تمرير أفقي للصفحة، وقائمة تنقل تنزلق على الجوال، وجداول تتمرر داخلها فقط مع عمود أول مثبّت."],
  "2026.12.21-18":["فرز المدارس بالولاية والتصنيف (حكومية/خاصة/الكل) معًا من أعلى قسم بيانات المدرسة، ومؤشر عدد يعكس المفلتر بدقة، وفرز الأخصائيين تبعًا لذلك في الاستمارة وخطة الزيارات وإدارة البيانات الأساسية."],
  "2026.12.21-17":["تنظيم الحقول ديناميكيًا: بطاقات انتداب قابلة للإضافة والحذف والنسخ بدل 9 حقول مكررة، وشرائح لبرامج التوعية والشواهد، وبطاقات مرتبة لخطة المتابعة.",
