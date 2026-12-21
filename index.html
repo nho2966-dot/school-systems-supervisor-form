@@ -186,6 +186,7 @@ html.rm *,html.rm *::before,html.rm *::after{animation:none!important;transition
 <span style="flex:1"></span>
 <button type="button" id="navDashboard" class="secondary">📊 لوحة المؤشرات</button>
 <button type="button" id="navRegistry" class="secondary">🗂️ سجل الزيارات</button>
+<button type="button" id="navPlan" class="secondary" style="position:relative">📅 خطة الزيارات<span id="planBadge" class="navBadge hidden"></span></button>
 <button type="button" id="navNew">➕ زيارة جديدة</button>
 <button type="button" id="navImport" class="secondary hidden">📥 استيراد البيانات الأساسية</button>
 <button type="button" id="navSupervisors" class="secondary hidden">👥 إدارة المشرفين</button>
@@ -198,6 +199,7 @@ html.rm *,html.rm *::before,html.rm *::after{animation:none!important;transition
 <div id="crumb" class="no-print" aria-label="مسار التنقل"><span>الرئيسية</span><span aria-hidden="true">‹</span><b id="crumbNow">سجل الزيارات</b></div>
 
 <div id="appBanner" class="alerts hidden no-print" style="margin:10px 0"></div>
+<div id="planBanner" class="alerts hidden no-print" style="margin:10px 0"></div>
 <!-- لوحة تحكم الأدمن -->
 <div id="adminView" class="hidden"><div class="card"><h3>🛠️ لوحة تحكم الأدمن</h3><div id="adminTabs" class="toolbar no-print"></div><div id="adminContent"></div></div></div>
 <!-- لوحة المؤشرات -->
@@ -250,6 +252,30 @@ html.rm *,html.rm *::before,html.rm *::after{animation:none!important;transition
 </table></div>
 <div class="toolbar no-print" style="margin-top:10px"><button type="button" id="prevPageBtn" class="ghost">‹ السابق</button><span id="pageInfo" class="muted"></span><button type="button" id="nextPageBtn" class="ghost">التالي ›</button></div>
 </div>
+</div>
+
+<!-- خطة الزيارات -->
+<div id="planView" class="hidden">
+<div class="card no-print">
+<div class="toolbar"><b>📅 خطة الزيارات</b><span style="flex:1"></span>
+<select id="planTypeSel" aria-label="تصنيف الخطة"><option value="weekly">أسبوعية</option><option value="monthly">شهرية</option></select>
+<button type="button" class="ghost" onclick="planShift(-1)">‹ الفترة السابقة</button>
+<button type="button" class="ghost" onclick="planAnchor=planDateStr(new Date());renderPlan()">اليوم</button>
+<button type="button" class="ghost" onclick="planShift(1)">الفترة التالية ›</button></div>
+<div class="toolbar">
+<select id="planSupFilter" class="hidden" aria-label="المشرف"></select>
+<select id="planStatusFilter" aria-label="حالة البند"><option value="">كل الحالات</option><option value="planned">مخططة</option><option value="done">منفذة</option><option value="postponed">مؤجلة</option><option value="cancelled">ملغاة</option></select>
+<button type="button" class="secondary" onclick="downloadPlanTemplate()">⬇️ قالب Excel</button>
+<label class="muted">استيراد خطة <input type="file" id="planImportFile" accept=".xlsx,.xls,.csv"></label>
+<button type="button" class="secondary" onclick="exportPlanExcel()">تصدير Excel</button>
+<button type="button" class="ghost" onclick="exportPlanCsv()">CSV</button>
+<button type="button" class="secondary" onclick="window.print()">🖨️ طباعة / PDF</button>
+</div>
+<p class="muted">المشرف يضيف بنود خطته ويعدّلها ويحذفها ما دامت مسودة، ثم يرسلها للاعتماد. بعد الاعتماد تُقفل عليه ولا يعدّلها إلا الأدمن/صاحب صلاحية إدارة الخطة أو بعد إلغاء الاعتماد. يظهر تنبيه عند فتح النظام قبل يومي عمل من الزيارة (الأحد–الخميس) ويستمر إلى يومها.</p>
+<div id="planImportPreview"></div>
+</div>
+<h2 class="printOnly" style="display:none">خطة الزيارات</h2>
+<div id="planContent"><p class="muted">جارٍ التحميل...</p></div>
 </div>
 
 <!-- إدارة المشرفين (للمدير فقط) -->
@@ -322,6 +348,23 @@ html.rm *,html.rm *::before,html.rm *::after{animation:none!important;transition
 <p id="saveStatus" class="muted" style="text-align:center"></p>
 </div>
 </section>
+<!-- نافذة بند خطة الزيارات -->
+<div id="planItemModal" class="modalOverlay hidden"><div class="modalBox">
+<h3 id="planItemTitle">➕ إضافة بند خطة</h3>
+<div class="row" style="border-top:none;padding-inline:0"><label for="piSupervisor">المشرف</label><select id="piSupervisor"></select></div>
+<div class="row" style="padding-inline:0"><label for="piSchool">المدرسة</label><input id="piSchool" list="planSchoolList" autocomplete="off" placeholder="اختر أو اكتب اسم المدرسة"><datalist id="planSchoolList"></datalist></div>
+<div class="row" style="padding-inline:0"><label for="piWilayat">الولاية</label><input id="piWilayat" autocomplete="off"></div>
+<div class="row" style="padding-inline:0"><label for="piSpecialist">الأخصائي</label><input id="piSpecialist" list="planSpecList" autocomplete="off"><datalist id="planSpecList"></datalist></div>
+<div class="row" style="padding-inline:0"><label for="piDate">تاريخ الزيارة</label><input id="piDate" type="date"></div>
+<div class="row" style="padding-inline:0"><label for="piTime">الوقت (اختياري)</label><input id="piTime" type="time"></div>
+<div class="row" style="padding-inline:0"><label for="piGoal">نوع الزيارة / الهدف</label><input id="piGoal" list="planGoalList" autocomplete="off"><datalist id="planGoalList"></datalist></div>
+<div class="row" style="padding-inline:0"><label for="piNotes">ملاحظات</label><input id="piNotes" autocomplete="off"></div>
+<div class="row" style="padding-inline:0"><label for="piStatus">الحالة</label><select id="piStatus"><option value="planned">مخططة</option><option value="done">منفذة</option><option value="postponed">مؤجلة</option><option value="cancelled">ملغاة</option></select></div>
+<div class="row" style="padding-inline:0"><label for="piLinkedVisit">الزيارة المنفذة المرتبطة</label><select id="piLinkedVisit"></select></div>
+<p id="planItemStatus" class="muted"></p>
+<div class="actions"><button type="button" id="planItemSaveBtn">💾 حفظ البند</button>
+<button type="button" class="ghost" onclick="document.getElementById('planItemModal').classList.add('hidden')">إلغاء</button></div>
+</div></div>
 <!-- نافذة مشاركة الزيارة PDF -->
 <div id="shareModal" class="modalOverlay hidden"><div class="modalBox">
 <h3>📤 مشاركة الزيارة PDF</h3>
@@ -423,7 +466,7 @@ const NOTE_TEMPLATES = {
 const PRINCIPAL_SECTIONS = new Set([4,8,9]); // الالتزام المهني والسلوكي، المشاركة المؤسسية، الجدول المدرسي
 const PRINCIPAL_ITEMS = new Set(["5_0","5_2","6_4","8_6"]);
 const PRINCIPAL_BADGE = '<span class="badge">👤 يُسأل عنه مدير المدرسة</span>';
-const APP_VERSION="2026.12.21-7";
+const APP_VERSION="2026.12.21-8";
 const DEFAULT_SECTIONS=JSON.parse(JSON.stringify(SECTIONS));
 const DEFAULT_CONFIG={sections:null,
  settings:{graceDays:5,unlockHours:24,thresholds:{excellent:90,veryGood:80,good:70,acceptable:60},
@@ -1023,7 +1066,7 @@ function deadlineInfo(v){
   const d=Math.floor(ms/86400000),h=Math.floor(ms%86400000/3600000),mn=Math.floor(ms%3600000/60000);
   return {locked:false,mine,warn:ms<86400000,text:"⏳ متبقٍ للتعديل/الحذف: "+(d?d+" يوم و":"")+h+" ساعة و"+mn+" دقيقة"};
 }
-function show(view){ ["registryView","importView","formView","supervisorsView","dashboardView","referenceView","activityView","reportView","adminView"].forEach(v=>{const el=$(v); if(el) el.classList.toggle("hidden",v!==view);}); window.scrollTo({top:0}); }
+function show(view){ ["registryView","importView","formView","supervisorsView","dashboardView","referenceView","activityView","reportView","adminView","planView"].forEach(v=>{const el=$(v); if(el) el.classList.toggle("hidden",v!==view);}); window.scrollTo({top:0}); }
 
 /* ---- أقسام الاستمارة الإضافية ---- */
 function recRowHtml(r,i){ r=r||{};
@@ -1546,6 +1589,7 @@ async function saveVisit(){
   await logActivity(isNew?"visit_create":"visit_update",{visit_id:currentVisit.id,school:currentVisit.school_name,specialist:currentVisit.specialist_name,visit_date:currentVisit.visit_date,visit_number:data.f_0_1||"",owner_id:currentVisit.supervisor_id});
   if(!isNew) await createVisitNotification("visit_update",{visit_id:currentVisit.id,school:currentVisit.school_name||"",specialist:currentVisit.specialist_name||"",visit_date:currentVisit.visit_date||"",visit_number:data.f_0_1||"",owner_id:currentVisit.supervisor_id});
   updateFormButtons(); updateComparison(); updatePrevRecs();
+  if(isNew) await linkPlanItemAfterSave(currentVisit);
   await loadVisits(); renderVisitHistory();
   if(!isNew) offerEmailNotification("تعديل",{visit_id:currentVisit.id,school:currentVisit.school_name||"",specialist:currentVisit.specialist_name||"",visit_date:currentVisit.visit_date||"",visit_number:data.f_0_1||"",owner_id:currentVisit.supervisor_id});
 }
@@ -1608,7 +1652,8 @@ function renderDashboard(forReport){
   const myMonth=monthList.filter(v=>v.supervisor_id===currentUser?.id).length;
   const totalTarget=profilesAll.reduce((a,p)=>a+(p.monthly_target||0),0);
   const sysNotes=notificationsAll.filter(n=>!n.is_read).slice(0,6).map(n=>notificationText(n));
-  const notes=[...sysNotes,...notifications()];
+  const planNotes=(typeof planReminders==="function"?planReminders():[]).map(it=>"📅 زيارة مخططة: "+it.school_name+" — "+it.visit_date+(it.visit_time?" "+String(it.visit_time).slice(0,5):"")+(it.goal?" — "+it.goal:""));
+  const notes=[...planNotes,...sysNotes,...notifications()];
   box.innerHTML=`
    <div class="statGrid">
     <div class="stat"><b>${list.length}</b><span>إجمالي الزيارات (حسب الفلاتر الحالية)</span></div>
@@ -1710,7 +1755,7 @@ async function loadActivity(){ const body=$("activityBody"); if(!body) return;
   const names={visit_create:"إنشاء زيارة",visit_update:"تعديل زيارة",visit_delete:"حذف زيارة",visit_approve:"اعتماد زيارة",visit_unapprove:"إلغاء اعتماد زيارة",
    supervisor_add:"إضافة مشرف",supervisor_enable:"تفعيل مشرف",supervisor_disable:"إيقاف مشرف",supervisor_update:"تحديث مشرف",
    import:"استيراد بيانات",email_visit:"إرسال إيميل",unlock_request:"طلب فتح",unlock_decide:"قرار فتح",
-   credentials_sent:"إرسال بيانات دخول",visit_share:"مشاركة زيارة PDF",notification_email:"إشعار إيميل",password_reset_sent:"إرسال رابط استعادة",password_changed:"تغيير كلمة المرور",export_excel:"تصدير Excel",backup_json:"نسخة احتياطية",reference_update:"تعديل سجل أساسي",reference_delete:"حذف سجل أساسي"};
+   credentials_sent:"إرسال بيانات دخول",visit_share:"مشاركة زيارة PDF",plan_item_create:"إضافة بند خطة",plan_item_update:"تعديل بند خطة",plan_item_delete:"حذف بند خطة",plan_item_status:"تغيير حالة بند خطة",plan_item_done:"تنفيذ بند خطة",plan_submit:"إرسال خطة للاعتماد",plan_approve:"اعتماد خطة",plan_unapprove:"إلغاء اعتماد/إرجاع خطة",plan_copy_prev:"نسخ خطة سابقة",plan_import:"استيراد خطة",plan_export:"تصدير خطة",notification_email:"إشعار إيميل",password_reset_sent:"إرسال رابط استعادة",password_changed:"تغيير كلمة المرور",export_excel:"تصدير Excel",backup_json:"نسخة احتياطية",reference_update:"تعديل سجل أساسي",reference_delete:"حذف سجل أساسي"};
   $("activityStatus").textContent="آخر "+(data||[]).length+" نشاطًا";
   body.innerHTML=(data||[]).map(a=>{ const p=profilesAll.find(x=>x.id===a.user_id);
     return `<tr><td>${fmtDateTime(a.created_at)}</td><td>${esc(p?displayName(p):"")}</td><td>${esc(names[a.action]||a.action)}</td><td>${esc(JSON.stringify(a.details||{}))}</td></tr>`; }).join("");
@@ -1736,7 +1781,7 @@ async function afterLogin(user){
   $("loginView").classList.add("hidden"); $("appView").classList.remove("hidden");
   show("dashboardView");
   if(profile?.must_change_password) showPasswordModal(false);
-  await Promise.all([loadVisits(),loadReference()]);
+  await Promise.all([loadVisits(),loadReference(),loadPlanData()]);
   if(isAdmin){ try{ const {data}=await sb.from("unlock_requests").select("*").eq("status","pending"); unlockRequests=data||[]; }catch(_){} renderDashboard(); }
   if(!profile?.must_change_password) maybeShowNameModal();
 }
@@ -1895,7 +1940,7 @@ function renderVisitHistory(){
 }
 function notificationText(n){
   const d=n.details||{};
-  return "🔔 "+({visit_delete:"حُذفت زيارة",visit_update:"عُدّلت زيارة",visit_approve:"اعتُمدت زيارة",visit_unapprove:"أُلغي اعتماد زيارة",visit_restore:"استُعيدت زيارة من السلة",config_update:"حُدّثت إعدادات/بنية النظام",account_disabled:"أُوقف حسابك",account_enabled:"أُعيد تنشيط حسابك",visits_transfer:"نُقلت زيارات بين مستخدمين"}[n.event_type]||n.event_type)
+  return "🔔 "+({visit_delete:"حُذفت زيارة",visit_update:"عُدّلت زيارة",visit_approve:"اعتُمدت زيارة",visit_unapprove:"أُلغي اعتماد زيارة",visit_restore:"استُعيدت زيارة من السلة",config_update:"حُدّثت إعدادات/بنية النظام",account_disabled:"أُوقف حسابك",account_enabled:"أُعيد تنشيط حسابك",visits_transfer:"نُقلت زيارات بين مستخدمين",plan_submitted:"أُرسلت خطة زيارات للاعتماد",plan_approved:"اعتُمدت خطة زياراتك",plan_returned:"أُعيدت خطة الزيارات إلى مسودة",plan_reminder:"تنبيه زيارة مخططة قريبة"}[n.event_type]||n.event_type)
     +" — "+(n.school_name||d.school||"")+" / "+(n.specialist_name||d.specialist||"")
     +" — بواسطة "+(cleanName(n.actor_name)||profileName(n.actor_id,n.actor_name||""))+" — "+fmtDateTime(n.created_at)+(d.reason?" — السبب: "+d.reason:"");
 }
@@ -2388,16 +2433,430 @@ if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
 }
 
 
+/* ================= خطة الزيارات ================= */
+let visitPlans=[], planItems=[], planType="weekly", planAnchor=null, planSupFilter="", planStatusFilter="", planImportRows=[], pendingPlanItemId=null, planEditingId=null;
+const PLAN_STATUS={planned:"مخططة",done:"منفذة",postponed:"مؤجلة",cancelled:"ملغاة"};
+const PLAN_GOALS=["زيارة إشرافية عامة","متابعة أنظمة محوسبة","دعم فني","تدريب الأخصائي","متابعة توصيات سابقة","زيارة تقييمية","اجتماع تنسيقي"];
+function planPrivileged(){ return isAdminUser()||hasPerm("manage_visit_plan")||hasPerm("approve_visit_plan")||(currentProfile?.role==="senior"&&hasPerm("viewTeam")); }
+function planManager(){ return isAdminUser()||hasPerm("manage_visit_plan"); }
+function planDateStr(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function planParseDate(s){ const d=new Date(String(s)+"T00:00:00"); return isNaN(d)?null:d; }
+function planPeriod(dateStr,type){ const d=planParseDate(dateStr)||new Date();
+  if(type==="monthly"){ const s=new Date(d.getFullYear(),d.getMonth(),1),e=new Date(d.getFullYear(),d.getMonth()+1,0);
+    return {start:planDateStr(s),end:planDateStr(e)}; }
+  const s=new Date(d); s.setDate(d.getDate()-d.getDay()); const e=new Date(s); e.setDate(s.getDate()+6);
+  return {start:planDateStr(s),end:planDateStr(e)}; }
+function planCurrentPeriod(){ if(!planAnchor) planAnchor=planDateStr(new Date()); return planPeriod(planAnchor,planType); }
+function planOf(supId,type,start){ return visitPlans.find(p=>p.supervisor_id===supId&&p.period_type===type&&p.period_start===start); }
+function planTargetSup(){ return planPrivileged()?(planSupFilter||""):currentUser.id; }
+function planVisibleItems(){
+  const per=planCurrentPeriod(),sup=planTargetSup();
+  return planItems.filter(it=>it.visit_date>=per.start&&it.visit_date<=per.end
+    &&(!sup||it.supervisor_id===sup)&&(!planStatusFilter||it.status===planStatusFilter))
+    .sort((a,b)=>(a.visit_date+(a.visit_time||"")).localeCompare(b.visit_date+(b.visit_time||"")));
+}
+function planEditableItem(it){ const p=visitPlans.find(x=>x.id===it.plan_id);
+  return planManager()||(it.supervisor_id===currentUser.id&&(!p||p.status==="draft")); }
+async function loadPlanData(){
+  try{ const {data,error}=await sb.from("visit_plans").select("*").order("period_start",{ascending:false}).limit(500);
+    visitPlans=error?[]:(data||[]); if(error) console.warn("visit_plans:",error.message); }catch(_){ visitPlans=[]; }
+  try{ const {data,error}=await sb.from("visit_plan_items").select("*").order("visit_date").limit(2000);
+    planItems=error?[]:(data||[]); if(error) console.warn("visit_plan_items:",error.message); }catch(_){ planItems=[]; }
+  renderPlanReminders(); if(!$("planView")?.classList.contains("hidden")) renderPlan();
+}
+function workdaysUntil(dateStr){ const today=planParseDate(planDateStr(new Date())),target=planParseDate(dateStr);
+  if(!target||target<today) return -1; let n=0; const d=new Date(today);
+  while(d<target){ d.setDate(d.getDate()+1); if(d.getDay()<=4) n++; } return n; }
+function planReminders(){ const today=planDateStr(new Date());
+  return planItems.filter(it=>it.supervisor_id===currentUser?.id&&["planned","postponed"].includes(it.status)
+    &&it.visit_date>=today&&workdaysUntil(it.visit_date)<=2)
+    .sort((a,b)=>a.visit_date.localeCompare(b.visit_date)); }
+async function renderPlanReminders(){
+  const list=typeof currentUser!=="undefined"&&currentUser?planReminders():[];
+  const badgeEl=$("planBadge"); if(badgeEl){ badgeEl.textContent=list.length; badgeEl.classList.toggle("hidden",!list.length); }
+  const box=$("planBanner"); if(box){
+    if(list.length){ box.innerHTML="<b>📅 تنبيه خطة الزيارات:</b> "+list.map(it=>{
+      const w=workdaysUntil(it.visit_date);
+      return esc(it.school_name)+" — "+esc(it.visit_date)+(it.visit_time?" "+esc(String(it.visit_time).slice(0,5)):"")
+        +" ("+(w===0?"اليوم":w===1?"بعد يوم عمل واحد":"بعد يومي عمل")+")"; }).join("؛ ")
+      +" <button type='button' class='ghost' onclick=\"show('planView');renderPlan()\">عرض الخطة</button>"
+      +"<div class='muted'>يظهر هذا التنبيه عند فتح النظام قبل يومي عمل من الزيارة ويستمر إلى يومها.</div>";
+      box.classList.remove("hidden"); }
+    else box.classList.add("hidden");
+  }
+  // إشعار داخل النظام مرة واحدة في اليوم لكل بند
+  if(currentUser&&list.length){ const today=planDateStr(new Date());
+    for(const it of list){ const key="planRemind_"+it.id+"_"+today;
+      if(localStorage.getItem(key)) continue; localStorage.setItem(key,"1");
+      try{ await sb.from("notifications").insert({user_id:currentUser.id,actor_id:currentUser.id,
+        actor_name:myDisplayName(),event_type:"plan_reminder",school_name:it.school_name,
+        specialist_name:it.specialist_name||"",details:{plan_item_id:it.id,visit_date:it.visit_date,goal:it.goal||""}}); }catch(_){}
+    } }
+}
+function planPeriodLabel(per){ const f=s=>planParseDate(s)?.toLocaleDateString("ar-OM",{day:"numeric",month:"long",year:"numeric"})||s;
+  return planType==="monthly"
+    ? planParseDate(per.start).toLocaleDateString("ar-OM",{month:"long",year:"numeric"})
+    : "الأسبوع من "+f(per.start)+" إلى "+f(per.end); }
+function planShift(dir){ const per=planCurrentPeriod(),d=planParseDate(per.start);
+  if(planType==="monthly") d.setMonth(d.getMonth()+dir); else d.setDate(d.getDate()+7*dir);
+  planAnchor=planDateStr(d); renderPlan(); }
+function renderPlan(){
+  const box=$("planContent"); if(!box) return;
+  const per=planCurrentPeriod(),sup=planTargetSup(),items=planVisibleItems();
+  const plan=sup?planOf(sup,planType,per.start):null;
+  const supSel=$("planSupFilter");
+  if(supSel){ supSel.classList.toggle("hidden",!planPrivileged());
+    const cur=supSel.value;
+    supSel.innerHTML='<option value="">كل المشرفين</option>'+profilesAll.filter(p=>p.is_active)
+      .map(p=>'<option value="'+p.id+'">'+esc(displayName(p))+" — "+esc(roleLabel(p))+"</option>").join("");
+    supSel.value=cur||""; planSupFilter=supSel.value; }
+  $("planTypeSel").value=planType; $("planStatusFilter").value=planStatusFilter;
+  const statusTxt=!sup?"اختر مشرفًا لعرض حالة خطته واعتمادها"
+    :!plan?"لا توجد خطة بعد لهذه الفترة (ستُنشأ كمسودة عند إضافة أول بند)"
+    :plan.status==="approved"?"✅ خطة معتمدة — اعتمدها "+profileName(plan.approved_by,"")+" في "+fmtDateTime(plan.approved_at)+" (مقفلة على المشرف)"
+    :plan.status==="pending"?"⏳ بانتظار الاعتماد — أرسلها "+profileName(plan.submitted_by,"")+" في "+fmtDateTime(plan.submitted_at)
+    :"📝 مسودة — المشرف يستطيع الإضافة والتعديل والحذف";
+  const canApprove=hasPerm("approve_visit_plan")||isAdminUser();
+  const isOwner=sup&&sup===currentUser.id;
+  let h='<div class="card"><div class="toolbar"><b>📅 خطة الزيارات — '+esc(planPeriodLabel(per))+'</b><span style="flex:1"></span>'
+    +'<span class="badge">'+esc(planType==="weekly"?"أسبوعية":"شهرية")+"</span></div>"
+    +'<p class="muted">'+esc(statusTxt)+"</p>"
+    +'<div class="toolbar no-print">'
+    +(sup&&(isOwner||planManager())&&(!plan||plan.status==="draft")?'<button type="button" onclick="openPlanItem()">➕ إضافة بند</button>':"")
+    +(!sup&&planManager()?'<button type="button" onclick="openPlanItem()">➕ إضافة بند</button>':"")
+    +(plan&&plan.status==="draft"&&(isOwner||planManager())?'<button type="button" class="secondary" onclick="submitPlan()">📨 إرسال للاعتماد</button>':"")
+    +(plan&&plan.status==="pending"&&(isOwner||planManager())?'<button type="button" class="ghost" onclick="withdrawPlan()">↩️ سحب الإرسال</button>':"")
+    +(plan&&plan.status!=="approved"&&canApprove?'<button type="button" onclick="approvePlan()">✅ اعتماد الخطة</button>':"")
+    +(plan&&plan.status==="approved"&&canApprove?'<button type="button" class="ghost" onclick="unapprovePlan()">↩️ إلغاء الاعتماد</button>':"")
+    +(plan&&plan.status==="pending"&&canApprove?'<button type="button" class="ghost" onclick="withdrawPlan()">↩️ إرجاع لمسودة</button>':"")
+    +(sup&&(isOwner||planManager())&&(!plan||plan.status==="draft"||planManager())?'<button type="button" class="secondary" onclick="copyPrevPlan()">📋 نسخ خطة الفترة السابقة</button>':"")
+    +'</div></div>';
+  // تقويم الفترة
+  const days=[]; { const d=planParseDate(per.start),end=planParseDate(per.end);
+    while(d<=end){ days.push(planDateStr(d)); d.setDate(d.getDate()+1); } }
+  const dayNames=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
+  h+='<div class="card"><h3>🗓️ تقويم الفترة</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">'
+    +days.map(ds=>{ const d=planParseDate(ds),di=items.filter(it=>it.visit_date===ds);
+      const isToday=ds===planDateStr(new Date());
+      return '<div style="border:1px solid var(--border);border-radius:10px;padding:8px;'+(isToday?"outline:2px solid var(--accent);":"")+(d.getDay()>4?"opacity:.65;":"")+'">'
+        +"<b>"+dayNames[d.getDay()]+" "+d.getDate()+"/"+(d.getMonth()+1)+"</b>"
+        +(di.length?di.map(it=>'<div style="margin-top:5px"><span class="badge">'+esc(PLAN_STATUS[it.status]||it.status)+"</span> "+esc(it.school_name)
+          +(planPrivileged()&&!sup?"<br><span class='muted'>"+esc(profileName(it.supervisor_id,""))+"</span>":"")+"</div>").join("")
+          :'<div class="muted" style="margin-top:5px">—</div>')+"</div>"; }).join("")+"</div></div>";
+  // قائمة البنود
+  h+='<div class="card"><h3>بنود الخطة ('+items.length+')</h3>';
+  if(!items.length) h+='<p class="muted">لا توجد بنود في هذه الفترة. أضف بندًا أو استورد الخطة من Excel.</p>';
+  else h+='<div style="overflow-x:auto"><table><thead><tr><th>التاريخ</th><th>المشرف</th><th>المدرسة</th><th>الولاية</th><th>الأخصائي</th><th>الهدف</th><th>الحالة</th><th class="no-print">إجراءات</th></tr></thead><tbody>'
+    +items.map(it=>{ const ed=planEditableItem(it),mine=it.supervisor_id===currentUser.id;
+      const linked=it.linked_visit_id?visits.find(v=>v.id===it.linked_visit_id):null;
+      return "<tr><td>"+esc(it.visit_date)+(it.visit_time?"<br>"+esc(String(it.visit_time).slice(0,5)):"")+"</td>"
+      +"<td>"+esc(profileName(it.supervisor_id,""))+"</td><td>"+esc(it.school_name)+"</td><td>"+esc(it.wilayat||"—")+"</td>"
+      +"<td>"+esc(it.specialist_name||"—")+"</td><td>"+esc(it.goal||"—")+(it.notes?"<br><span class='muted'>"+esc(it.notes)+"</span>":"")+"</td>"
+      +"<td>"+esc(PLAN_STATUS[it.status]||it.status)+(linked?"<br><span class='muted'>مرتبطة بزيارة "+esc(linked.visit_date||"")+"</span>":"")+"</td>"
+      +'<td class="no-print" style="white-space:nowrap">'
+      +(mine&&it.status!=="done"&&it.status!=="cancelled"?'<button type="button" onclick="startPlanVisit(\''+it.id+'\')">▶️ بدء الزيارة</button> ':"")
+      +(ed?'<button type="button" class="ghost" onclick="openPlanItem(\''+it.id+'\')">✏️ تعديل</button> '
+        +'<button type="button" class="ghost" onclick="duplicatePlanItem(\''+it.id+'\')">📄 تكرار</button> '
+        +'<button type="button" class="danger" onclick="deletePlanItem(\''+it.id+'\')">🗑️ حذف</button>'
+        :(mine?'<select onchange="setPlanItemStatus(\''+it.id+'\',this.value)" aria-label="حالة التنفيذ">'
+          +Object.entries(PLAN_STATUS).map(([k,v])=>'<option value="'+k+'"'+(it.status===k?" selected":"")+">"+v+"</option>").join("")+"</select>"
+          :'<span class="muted">مقفلة</span>'))
+      +"</td></tr>"; }).join("")+"</tbody></table></div>";
+  h+="</div>";
+  box.innerHTML=h;
+}
+async function ensurePlan(supId,type,dateStr){
+  const per=planPeriod(dateStr,type);
+  let plan=planOf(supId,type,per.start);
+  if(plan) return plan;
+  const {data,error}=await sb.from("visit_plans").insert({supervisor_id:supId,period_type:type,
+    period_start:per.start,period_end:per.end,status:"draft",created_by:currentUser.id}).select().single();
+  if(error){ // ربما أُنشئت للتو
+    const {data:again}=await sb.from("visit_plans").select("*").eq("supervisor_id",supId)
+      .eq("period_type",type).eq("period_start",per.start).maybeSingle();
+    if(again){ visitPlans.push(again); return again; }
+    throw error; }
+  visitPlans.push(data); return data;
+}
+function planSchoolInfo(name){
+  const sch=referenceRecords.find(r=>r.kind==="school"&&r.data.school_name===name);
+  const spec=referenceRecords.find(r=>r.kind==="specialist"&&(r.data.school_name===name||(sch&&r.data.specialist_name===sch.data.specialist_name)));
+  return {wilayat:sch?.data.wilayat||spec?.data.wilayat||"",specialist:sch?.data.specialist_name||spec?.data.specialist_name||""};
+}
+function openPlanItem(id){
+  planEditingId=id||null;
+  const it=id?planItems.find(x=>x.id===id):null;
+  const supSel=$("piSupervisor");
+  supSel.innerHTML=profilesAll.filter(p=>p.is_active).map(p=>'<option value="'+p.id+'">'+esc(displayName(p))+"</option>").join("");
+  supSel.value=it?.supervisor_id||planTargetSup()||currentUser.id;
+  supSel.disabled=!planManager();
+  $("planSchoolList").innerHTML=referenceRecords.filter(r=>r.kind==="school")
+    .map(r=>'<option value="'+esc(r.data.school_name||"")+'">').join("");
+  $("planSpecList").innerHTML=referenceRecords.filter(r=>r.kind==="specialist")
+    .map(r=>'<option value="'+esc(r.data.specialist_name||"")+'">').join("");
+  $("planGoalList").innerHTML=PLAN_GOALS.map(g=>'<option value="'+esc(g)+'">').join("");
+  $("piSchool").value=it?.school_name||""; $("piWilayat").value=it?.wilayat||"";
+  $("piSpecialist").value=it?.specialist_name||"";
+  $("piDate").value=it?.visit_date||planCurrentPeriod().start;
+  $("piTime").value=it?.visit_time?String(it.visit_time).slice(0,5):"";
+  $("piGoal").value=it?.goal||""; $("piNotes").value=it?.notes||"";
+  $("piStatus").value=it?.status||"planned";
+  const linkSel=$("piLinkedVisit");
+  const owner=supSel.value;
+  linkSel.innerHTML='<option value="">— غير مرتبطة —</option>'+visits.filter(v=>v.supervisor_id===owner)
+    .map(v=>'<option value="'+v.id+'">'+esc(v.school_name||"")+" — "+esc(v.visit_date||"")+"</option>").join("");
+  linkSel.value=it?.linked_visit_id||"";
+  $("planItemTitle").textContent=id?"✏️ تعديل بند خطة":"➕ إضافة بند خطة";
+  $("planItemStatus").textContent="";
+  $("planItemModal").classList.remove("hidden");
+}
+function planItemSchoolChanged(){ const info=planSchoolInfo($("piSchool").value.trim());
+  if(info.wilayat) $("piWilayat").value=info.wilayat;
+  if(info.specialist&&!$("piSpecialist").value) $("piSpecialist").value=info.specialist; }
+async function savePlanItem(){
+  const supId=$("piSupervisor").value,school=$("piSchool").value.trim(),date=$("piDate").value;
+  if(!supId||!school||!date){ $("planItemStatus").textContent="المشرف والمدرسة وتاريخ الزيارة حقول لازمة."; return; }
+  if(supId!==currentUser.id&&!planManager()){ $("planItemStatus").textContent="لا يمكنك إضافة بنود لخطة مشرف آخر."; return; }
+  const row={supervisor_id:supId,school_name:school,wilayat:$("piWilayat").value.trim(),
+    specialist_name:$("piSpecialist").value.trim(),visit_date:date,
+    visit_time:$("piTime").value||null,goal:$("piGoal").value.trim(),notes:$("piNotes").value.trim(),
+    status:$("piStatus").value,linked_visit_id:$("piLinkedVisit").value||null};
+  $("planItemSaveBtn").disabled=true;
+  try{
+    if(planEditingId){
+      const it=planItems.find(x=>x.id===planEditingId);
+      // تغيير التاريخ لفترة أخرى ينقل البند لخطة تلك الفترة
+      const plan=await ensurePlan(supId,planType,date);
+      const {data,error}=await sb.from("visit_plan_items").update({...row,plan_id:plan.id})
+        .eq("id",planEditingId).select().single();
+      if(error) throw error;
+      planItems=planItems.map(x=>x.id===data.id?data:x);
+      logActivity("plan_item_update",{plan_item_id:data.id,school,visit_date:date,supervisor_id:supId});
+      toast("حُدّث بند الخطة ✓");
+    }else{
+      const plan=await ensurePlan(supId,planType,date);
+      if(plan.status!=="draft"&&!planManager()){ toast("هذه الخطة ليست مسودة ومقفلة على المشرف.",true); return; }
+      const {data,error}=await sb.from("visit_plan_items").insert({...row,plan_id:plan.id,created_by:currentUser.id}).select().single();
+      if(error) throw error;
+      planItems.push(data);
+      logActivity("plan_item_create",{plan_item_id:data.id,school,visit_date:date,supervisor_id:supId});
+      toast("أُضيف بند الخطة ✓");
+    }
+    $("planItemModal").classList.add("hidden"); renderPlan(); renderPlanReminders();
+  }catch(e){ $("planItemStatus").textContent="تعذّر الحفظ: "+e.message+" (تأكد من تشغيل step16)"; }
+  finally{ $("planItemSaveBtn").disabled=false; }
+}
+async function deletePlanItem(id){ const it=planItems.find(x=>x.id===id); if(!it) return;
+  if(!confirm("حذف بند الخطة: "+it.school_name+" بتاريخ "+it.visit_date+"؟")) return;
+  const {error}=await sb.from("visit_plan_items").delete().eq("id",id);
+  if(error){ toast("تعذّر الحذف: "+error.message,true); return; }
+  planItems=planItems.filter(x=>x.id!==id);
+  logActivity("plan_item_delete",{plan_item_id:id,school:it.school_name,visit_date:it.visit_date});
+  toast("حُذف البند ✓"); renderPlan(); renderPlanReminders(); }
+async function duplicatePlanItem(id){ const it=planItems.find(x=>x.id===id); if(!it) return;
+  const d=planParseDate(it.visit_date); d.setDate(d.getDate()+7); const date=planDateStr(d);
+  try{ const plan=await ensurePlan(it.supervisor_id,planType,date);
+    if(plan.status!=="draft"&&!planManager()){ toast("خطة الفترة التالية ليست مسودة ومقفلة.",true); return; }
+    const {data,error}=await sb.from("visit_plan_items").insert({plan_id:plan.id,supervisor_id:it.supervisor_id,
+      school_name:it.school_name,wilayat:it.wilayat,specialist_name:it.specialist_name,visit_date:date,
+      visit_time:it.visit_time,goal:it.goal,notes:it.notes,status:"planned",created_by:currentUser.id}).select().single();
+    if(error) throw error; planItems.push(data);
+    logActivity("plan_item_create",{plan_item_id:data.id,school:it.school_name,visit_date:date,duplicated_from:id});
+    toast("كُرّر البند بعد أسبوع ("+date+") ✓"); renderPlan();
+  }catch(e){ toast("تعذّر التكرار: "+e.message,true); } }
+async function setPlanItemStatus(id,status){
+  const {data,error}=await sb.from("visit_plan_items").update({status}).eq("id",id).select().single();
+  if(error){ toast("تعذّر تحديث الحالة: "+error.message,true); renderPlan(); return; }
+  planItems=planItems.map(x=>x.id===id?data:x);
+  logActivity("plan_item_status",{plan_item_id:id,status,school:data.school_name});
+  renderPlan(); renderPlanReminders(); }
+function startPlanVisit(id){ const it=planItems.find(x=>x.id===id); if(!it) return;
+  pendingPlanItemId=id; newVisit();
+  if($("f_1_0")){ $("f_1_0").value=it.school_name; autofill("school",it.school_name); }
+  if(it.wilayat&&$("f_1_3")){ ensureSelectOption("f_1_3",it.wilayat); $("f_1_3").value=it.wilayat; }
+  if(it.specialist_name&&$("f_2_0")){ $("f_2_0").value=it.specialist_name; autofill("specialist",it.specialist_name); }
+  if($("f_0_2")) $("f_0_2").value=it.visit_date;
+  updateVisitNumber(); recalc();
+  toast("بدأت زيارة مخططة لـ"+it.school_name+" — عند الحفظ ستُربط بالخطة وتُعلَّم منفذة."); }
+async function linkPlanItemAfterSave(visit){
+  if(!pendingPlanItemId||!visit) return; const id=pendingPlanItemId; pendingPlanItemId=null;
+  try{ const {data,error}=await sb.from("visit_plan_items")
+      .update({status:"done",linked_visit_id:visit.id}).eq("id",id).select().single();
+    if(!error&&data){ planItems=planItems.map(x=>x.id===id?data:x);
+      logActivity("plan_item_done",{plan_item_id:id,visit_id:visit.id,school:data.school_name});
+      renderPlanReminders(); } }catch(_){}
+}
+async function copyPrevPlan(){
+  const sup=planTargetSup()||currentUser.id,per=planCurrentPeriod();
+  const prevAnchor=planParseDate(per.start);
+  if(planType==="monthly") prevAnchor.setMonth(prevAnchor.getMonth()-1); else prevAnchor.setDate(prevAnchor.getDate()-7);
+  const prev=planPeriod(planDateStr(prevAnchor),planType);
+  const src=planItems.filter(it=>it.supervisor_id===sup&&it.visit_date>=prev.start&&it.visit_date<=prev.end
+    &&it.status!=="cancelled");
+  if(!src.length){ toast("لا توجد بنود في خطة الفترة السابقة لنسخها.",true); return; }
+  if(!confirm("نسخ "+src.length+" بندًا من الفترة السابقة إلى "+planPeriodLabel(per)+"؟")) return;
+  try{ const plan=await ensurePlan(sup,planType,per.start);
+    if(plan.status!=="draft"&&!planManager()){ toast("خطة هذه الفترة ليست مسودة ومقفلة.",true); return; }
+    const rows=src.map(it=>{ const d=planParseDate(it.visit_date);
+      if(planType==="monthly") d.setMonth(d.getMonth()+1); else d.setDate(d.getDate()+7);
+      return {plan_id:plan.id,supervisor_id:sup,school_name:it.school_name,wilayat:it.wilayat,
+        specialist_name:it.specialist_name,visit_date:planDateStr(d),visit_time:it.visit_time,
+        goal:it.goal,notes:it.notes,status:"planned",created_by:currentUser.id}; });
+    const {data,error}=await sb.from("visit_plan_items").insert(rows).select();
+    if(error) throw error; planItems.push(...(data||[]));
+    logActivity("plan_copy_prev",{count:rows.length,period_type:planType,period_start:per.start,supervisor_id:sup});
+    toast("نُسخت خطة الفترة السابقة ✓"); renderPlan(); renderPlanReminders();
+  }catch(e){ toast("تعذّر النسخ: "+e.message,true); }
+}
+async function notifyPlan(eventType,plan,extra){
+  try{ const recipients=new Set();
+    if(eventType==="plan_submitted"){
+      profilesAll.filter(p=>p.is_active&&(p.role==="admin"||userPerms(p).approve_visit_plan)).forEach(p=>recipients.add(p.id));
+    }else recipients.add(plan.supervisor_id);
+    recipients.delete(currentUser.id);
+    if(!recipients.size) return;
+    const rows=[...recipients].map(uid=>({user_id:uid,actor_id:currentUser.id,actor_name:myDisplayName(),
+      event_type:eventType,details:{plan_id:plan.id,period_type:plan.period_type,
+        period_start:plan.period_start,period_end:plan.period_end,supervisor_id:plan.supervisor_id,...(extra||{})}}));
+    await sb.from("notifications").insert(rows);
+  }catch(_){}
+}
+async function changePlanStatus(newStatus){
+  const sup=planTargetSup(),per=planCurrentPeriod();
+  if(!sup){ toast("اختر مشرفًا أولًا.",true); return; }
+  let plan=planOf(sup,planType,per.start);
+  try{ if(!plan) plan=await ensurePlan(sup,planType,per.start);
+    const {data,error}=await sb.from("visit_plans").update({status:newStatus}).eq("id",plan.id).select().single();
+    if(error) throw error;
+    visitPlans=visitPlans.map(p=>p.id===data.id?data:p);
+    const action={pending:"plan_submit",approved:"plan_approve",draft:"plan_unapprove"}[newStatus];
+    logActivity(action,{plan_id:data.id,period_type:planType,period_start:per.start,supervisor_id:sup});
+    await notifyPlan({pending:"plan_submitted",approved:"plan_approved",draft:"plan_returned"}[newStatus],data);
+    toast(newStatus==="pending"?"أُرسلت الخطة للاعتماد وأُشعر الأدمن ✓"
+      :newStatus==="approved"?"اعتُمدت الخطة وأُشعر المشرف ✓":"أُعيدت الخطة إلى مسودة ✓");
+    renderPlan();
+  }catch(e){ toast("تعذّر تغيير حالة الخطة: "+e.message,true); }
+}
+function submitPlan(){ changePlanStatus("pending"); }
+function approvePlan(){ changePlanStatus("approved"); }
+function unapprovePlan(){ if(confirm("إلغاء اعتماد الخطة وإعادتها مسودة قابلة لتعديل المشرف؟")) changePlanStatus("draft"); }
+function withdrawPlan(){ changePlanStatus("draft"); }
+/* استيراد/تصدير الخطة */
+function downloadPlanTemplate(){
+  const rows=[{"المشرف":"اسم المشرف أو بريده","المدرسة":"مدرسة مثال","الولاية":"الرستاق","الأخصائي":"أخصائي مثال",
+    "تاريخ الزيارة":"2026-12-28","الوقت":"09:00","الهدف":"زيارة إشرافية عامة","ملاحظات":"","الحالة":"مخططة"}];
+  const ws=XLSX.utils.json_to_sheet(rows),wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,"خطة الزيارات"); XLSX.writeFile(wb,"قالب-خطة-الزيارات.xlsx");
+}
+function planExportRows(){ return planVisibleItems().map(it=>({
+  "المشرف":profileName(it.supervisor_id,""),"المدرسة":it.school_name,"الولاية":it.wilayat||"",
+  "الأخصائي":it.specialist_name||"","تاريخ الزيارة":it.visit_date,
+  "الوقت":it.visit_time?String(it.visit_time).slice(0,5):"","الهدف":it.goal||"",
+  "ملاحظات":it.notes||"","الحالة":PLAN_STATUS[it.status]||it.status,
+  "تصنيف الخطة":planType==="weekly"?"أسبوعية":"شهرية"})); }
+function exportPlanExcel(){ const rows=planExportRows();
+  if(!rows.length){ toast("لا توجد بنود لتصديرها.",true); return; }
+  const ws=XLSX.utils.json_to_sheet(rows),wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,"خطة الزيارات"); XLSX.writeFile(wb,"خطة-الزيارات.xlsx");
+  logActivity("plan_export",{count:rows.length,format:"excel"}); toast("صُدّرت الخطة Excel ✓"); }
+function exportPlanCsv(){ const rows=planExportRows();
+  if(!rows.length){ toast("لا توجد بنود لتصديرها.",true); return; }
+  const head=Object.keys(rows[0]);
+  const csv="\ufeff"+[head.join(","),...rows.map(r=>head.map(k=>'"'+String(r[k]??"").replace(/"/g,'""')+'"').join(","))].join("\n");
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  a.download="خطة-الزيارات.csv"; a.click(); URL.revokeObjectURL(a.href);
+  logActivity("plan_export",{count:rows.length,format:"csv"}); }
+function parsePlanDateCell(v){
+  if(v==null||v==="") return "";
+  if(typeof v==="number"){ const d=XLSX.SSF?null:null;
+    const dt=new Date(Math.round((v-25569)*86400000)); return isNaN(dt)?"":planDateStr(dt); }
+  const s=String(v).trim();
+  const m=s.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if(m) return m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0");
+  const m2=s.match(/(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+  if(m2) return m2[3]+"-"+m2[2].padStart(2,"0")+"-"+m2[1].padStart(2,"0");
+  const d=new Date(s); return isNaN(d)?"":planDateStr(d);
+}
+async function handlePlanImport(file){
+  const box=$("planImportPreview"); box.innerHTML="جارٍ قراءة الملف...";
+  try{ const buf=await file.arrayBuffer();
+    const wb=XLSX.read(buf,{type:"array"});
+    const ws=wb.Sheets[wb.SheetNames[0]];
+    const raw=XLSX.utils.sheet_to_json(ws,{defval:""});
+    const get=(r,keys)=>{ for(const k of keys) if(r[k]!==undefined&&String(r[k]).trim()!=="") return r[k]; return ""; };
+    planImportRows=[]; const errors=[];
+    raw.forEach((r,i)=>{
+      const supTxt=String(get(r,["المشرف","اسم المشرف","بريد المشرف","الإيميل"])).trim();
+      let sup=null;
+      if(supTxt) sup=profilesAll.find(p=>p.email?.toLowerCase()===supTxt.toLowerCase()
+        ||cleanName(p.full_name,p.email)===supTxt);
+      else sup=currentProfile;
+      const school=String(get(r,["المدرسة","اسم المدرسة"])).trim();
+      const date=parsePlanDateCell(get(r,["تاريخ الزيارة","التاريخ"]));
+      if(!school&&!date) return;
+      if(!sup){ errors.push("صف "+(i+2)+": مشرف غير معروف «"+supTxt+"»"); return; }
+      if(sup.id!==currentUser.id&&!planManager()){ errors.push("صف "+(i+2)+": لا يمكنك الاستيراد لخطة مشرف آخر"); return; }
+      if(!school){ errors.push("صف "+(i+2)+": المدرسة فارغة"); return; }
+      if(!date){ errors.push("صف "+(i+2)+": تاريخ غير صالح"); return; }
+      const info=planSchoolInfo(school);
+      const statusTxt=String(get(r,["الحالة"])).trim();
+      const status=Object.entries(PLAN_STATUS).find(([,v])=>v===statusTxt)?.[0]||"planned";
+      let time=String(get(r,["الوقت"])).trim();
+      const tm=time.match(/(\d{1,2}):(\d{2})/); time=tm?tm[1].padStart(2,"0")+":"+tm[2]:null;
+      planImportRows.push({supervisor_id:sup.id,school_name:school,
+        wilayat:String(get(r,["الولاية"])).trim()||info.wilayat,
+        specialist_name:String(get(r,["الأخصائي","اسم الأخصائي"])).trim()||info.specialist,
+        visit_date:date,visit_time:time,goal:String(get(r,["الهدف","نوع الزيارة"])).trim(),
+        notes:String(get(r,["ملاحظات"])).trim(),status});
+    });
+    box.innerHTML="<p>بنود صالحة: <b>"+planImportRows.length+"</b> — ستُصنَّف خططها كـ"
+      +(planType==="weekly"?"أسبوعية":"شهرية")+" بحسب تاريخ كل بند.</p>"
+      +(errors.length?"<div class='alerts'><b>أخطاء:</b><ul style='margin:6px 0;padding-inline-start:18px'>"
+        +errors.map(e=>"<li>"+esc(e)+"</li>").join("")+"</ul></div>":"")
+      +(planImportRows.length?'<div style="overflow-x:auto"><table><thead><tr><th>المشرف</th><th>المدرسة</th><th>التاريخ</th><th>الهدف</th></tr></thead><tbody>'
+        +planImportRows.slice(0,15).map(r=>"<tr><td>"+esc(profileName(r.supervisor_id,""))+"</td><td>"+esc(r.school_name)
+          +"</td><td>"+esc(r.visit_date)+"</td><td>"+esc(r.goal)+"</td></tr>").join("")+"</tbody></table></div>"
+        +'<div class="actions" style="justify-content:flex-start"><button type="button" onclick="savePlanImport()">حفظ البنود المستوردة</button></div>':"");
+  }catch(e){ box.innerHTML=""; toast("تعذّرت قراءة ملف الخطة: "+e.message,true); }
+}
+async function savePlanImport(){
+  if(!planImportRows.length) return;
+  let ok=0; const errs=[];
+  for(const r of planImportRows){
+    try{ const plan=await ensurePlan(r.supervisor_id,planType,r.visit_date);
+      if(plan.status!=="draft"&&!planManager()){ errs.push(r.school_name+" "+r.visit_date+": الخطة ليست مسودة"); continue; }
+      const {data,error}=await sb.from("visit_plan_items").insert({...r,plan_id:plan.id,created_by:currentUser.id}).select().single();
+      if(error) throw error; planItems.push(data); ok++;
+    }catch(e){ errs.push(r.school_name+": "+e.message); }
+  }
+  logActivity("plan_import",{count:ok,errors:errs.length,period_type:planType});
+  toast("استُورد "+ok+" بندًا ✓"+(errs.length?" — تعذّر "+errs.length:""),!!errs.length&&!ok);
+  if(errs.length) $("planImportPreview").innerHTML="<div class='alerts'><b>لم تُستورد:</b><ul style='margin:6px 0;padding-inline-start:18px'>"
+    +errs.map(e=>"<li>"+esc(e)+"</li>").join("")+"</ul></div>";
+  else $("planImportPreview").innerHTML="";
+  planImportRows=[]; renderPlan(); renderPlanReminders();
+}
+
+$("navPlan").onclick=()=>{ show("planView"); loadPlanData().then(renderPlan); };
+$("planTypeSel").addEventListener("change",e=>{ planType=e.target.value; renderPlan(); });
+$("planSupFilter").addEventListener("change",e=>{ planSupFilter=e.target.value; renderPlan(); });
+$("planStatusFilter").addEventListener("change",e=>{ planStatusFilter=e.target.value; renderPlan(); });
+$("planImportFile").addEventListener("change",e=>{ if(e.target.files[0]) handlePlanImport(e.target.files[0]); e.target.value=""; });
+$("planItemSaveBtn").onclick=savePlanItem;
+$("piSchool").addEventListener("change",planItemSchoolChanged);
+$("piSchool").addEventListener("input",planItemSchoolChanged);
+
 /* ================= المستخدمون والصلاحيات ================= */
 const PERMS=[["createVisit","إنشاء زيارة"],["editOwn","تعديل زيارته"],["deleteOwn","حذف زيارته ضمن السماحية"],
  ["viewTeam","رؤية زيارات الفريق"],["viewAll","رؤية كل الزيارات (قراءة فقط)"],["approve","اعتماد الزيارات"],
  ["unapprove","إلغاء الاعتماد"],["deleteAny","حذف أي زيارة"],["referenceEdit","استيراد/تحرير البيانات الأساسية"],
  ["exportExcel","تصدير Excel"],["sharePdf","مشاركة PDF"],["specialistEmail","إرسال إيميل للأخصائي"],
  ["manageUsers","إدارة المستخدمين"],["editConfig","تحرير بنية الاستمارة والإعدادات"],
- ["backup","النسخ الاحتياطي والاستعادة"],["trash","سلة المحذوفات"],["activityLog","سجل النشاط"]];
+ ["backup","النسخ الاحتياطي والاستعادة"],["trash","سلة المحذوفات"],["activityLog","سجل النشاط"],
+ ["manage_visit_plan","إدارة خطط زيارات الجميع"],["approve_visit_plan","اعتماد خطط الزيارات"]];
 const PERM_TEMPLATES={
  supervisor:{createVisit:true,editOwn:true,deleteOwn:true,exportExcel:true,sharePdf:true,specialistEmail:true},
- senior:{createVisit:true,editOwn:true,deleteOwn:true,viewTeam:true,exportExcel:true,sharePdf:true,specialistEmail:true,activityLog:true},
+ senior:{createVisit:true,editOwn:true,deleteOwn:true,viewTeam:true,exportExcel:true,sharePdf:true,specialistEmail:true,activityLog:true,approve_visit_plan:true},
  admin:Object.fromEntries(PERMS.map(([k])=>[k,true]))};
 const MAIN_ADMIN_EMAIL="nho2966@gmail.com";
 function isMainAdmin(pr){ return !!pr&&(pr.is_main_admin===true||String(pr.email||"").toLowerCase()===MAIN_ADMIN_EMAIL); }
@@ -2639,7 +3098,7 @@ syncFs();};
 document.addEventListener("fullscreenchange",syncFs);
 
 /* مسار التنقل + حالة التنقل النشطة + شارة الإشعارات */
-const VIEWS={registryView:["سجل الزيارات","navRegistry"],dashboardView:["لوحة المؤشرات","navDashboard"],formView:["استمارة الزيارة","navNew"],importView:["استيراد البيانات الأساسية","navImport"],supervisorsView:["إدارة المشرفين","navSupervisors"],referenceView:["البيانات الأساسية","navReference"],activityView:["سجل النشاط","navActivity"],adminView:["لوحة تحكم الأدمن","navAdmin"],reportView:["تقرير ملخص","navDashboard"]};
+const VIEWS={registryView:["سجل الزيارات","navRegistry"],dashboardView:["لوحة المؤشرات","navDashboard"],formView:["استمارة الزيارة","navNew"],importView:["استيراد البيانات الأساسية","navImport"],supervisorsView:["إدارة المشرفين","navSupervisors"],referenceView:["البيانات الأساسية","navReference"],activityView:["سجل النشاط","navActivity"],adminView:["لوحة تحكم الأدمن","navAdmin"],planView:["خطة الزيارات","navPlan"],reportView:["تقرير ملخص","navDashboard"]};
 const origShow=window.show;
 if(typeof origShow==="function"){window.show=function(v){origShow(v);
  const info=VIEWS[v]; if(info){$("crumbNow").textContent=info[0];document.title=info[0]+" — استمارة زيارة أخصائي الأنظمة المدرسية";}

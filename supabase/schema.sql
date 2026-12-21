@@ -921,3 +921,232 @@ create trigger profiles_guard_update before update on public.profiles
 -- تحقق: يجب أن يظهر also_supervisor = true لحساب الأدمن الرئيسي
 select email, full_name, role, is_active, is_main_admin, also_supervisor
 from public.profiles order by created_at;
+-- الخطوة 16: خطة الزيارات (أسبوعية/شهرية) + اعتمادها + تنبيهاتها
+-- آمن لإعادة التشغيل. يُشغَّل مرة واحدة في Supabase ← SQL Editor ← New query ← Run
+-- (بعد step14-final-all-in-one.sql وstep15-name-dual-role.sql)
+
+-- 1) الجداول
+create table if not exists public.visit_plans (
+  id uuid primary key default gen_random_uuid(),
+  supervisor_id uuid not null references public.profiles (id) on delete cascade,
+  period_type text not null check (period_type in ('weekly','monthly')),
+  period_start date not null,
+  period_end date not null,
+  status text not null default 'draft' check (status in ('draft','pending','approved')),
+  approved_by uuid references public.profiles (id) on delete set null,
+  approved_at timestamptz,
+  submitted_by uuid references public.profiles (id) on delete set null,
+  submitted_at timestamptz,
+  created_by uuid references public.profiles (id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (supervisor_id, period_type, period_start)
+);
+create table if not exists public.visit_plan_items (
+  id uuid primary key default gen_random_uuid(),
+  plan_id uuid not null references public.visit_plans (id) on delete cascade,
+  supervisor_id uuid not null references public.profiles (id) on delete cascade,
+  school_name text not null,
+  wilayat text not null default '',
+  specialist_name text not null default '',
+  visit_date date not null,
+  visit_time time,
+  goal text not null default '',
+  notes text not null default '',
+  status text not null default 'planned' check (status in ('planned','done','postponed','cancelled')),
+  linked_visit_id uuid references public.visits (id) on delete set null,
+  created_by uuid references public.profiles (id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists visit_plan_items_sup_date_idx on public.visit_plan_items (supervisor_id, visit_date);
+create index if not exists visit_plan_items_plan_idx on public.visit_plan_items (plan_id);
+
+alter table public.visit_plans add column if not exists submitted_by uuid references public.profiles (id) on delete set null;
+alter table public.visit_plans add column if not exists submitted_at timestamptz;
+do $$ begin
+  alter table public.visit_plans drop constraint if exists visit_plans_status_check;
+  alter table public.visit_plans add constraint visit_plans_status_check
+    check (status in ('draft','pending','approved'));
+exception when others then null; end $$;
+
+-- 2) صلاحيات الخطة في قوالب الأدوار الافتراضية:
+--    المشرف الأول يعتمد خطط فريقه افتراضيًا، وإدارة خطط الجميع بصلاحية صريحة
+create or replace function public.has_perm(p text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((
+    select case
+      when pr.role = 'admin' then true
+      when not pr.is_active then false
+      when pr.permissions ? p then (pr.permissions->>p)::boolean
+      when pr.role = 'senior' then p in ('createVisit','editOwn','deleteOwn','viewTeam',
+        'exportExcel','sharePdf','specialistEmail','activityLog','approve_visit_plan')
+      else p in ('createVisit','editOwn','deleteOwn','exportExcel','sharePdf','specialistEmail')
+    end
+    from public.profiles pr where pr.id = auth.uid()), false);
+$$;
+
+-- 3) من يرى خطة مشرف معين؟
+create or replace function public.can_view_plan(owner uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_active_user() and (
+    owner = auth.uid()
+    or public.is_admin()
+    or public.has_perm('manage_visit_plan')
+    or public.has_perm('approve_visit_plan')
+    or (public.has_perm('viewTeam') and public.is_team_lead_of(owner)));
+$$;
+create or replace function public.is_plan_manager() returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_active_user() and (public.is_admin() or public.has_perm('manage_visit_plan'));
+$$;
+create or replace function public.can_edit_plan(owner uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_active_user() and (
+    owner = auth.uid() or public.is_admin() or public.has_perm('manage_visit_plan'));
+$$;
+
+-- 4) RLS
+alter table public.visit_plans enable row level security;
+alter table public.visit_plan_items enable row level security;
+drop policy if exists visit_plans_select on public.visit_plans;
+create policy visit_plans_select on public.visit_plans for select
+  using (public.can_view_plan(supervisor_id));
+drop policy if exists visit_plans_insert on public.visit_plans;
+create policy visit_plans_insert on public.visit_plans for insert
+  with check (public.can_edit_plan(supervisor_id));
+drop policy if exists visit_plans_update on public.visit_plans;
+create policy visit_plans_update on public.visit_plans for update
+  using (public.can_edit_plan(supervisor_id) or public.has_perm('approve_visit_plan'))
+  with check (public.can_edit_plan(supervisor_id) or public.has_perm('approve_visit_plan'));
+drop policy if exists visit_plans_delete on public.visit_plans;
+create policy visit_plans_delete on public.visit_plans for delete
+  using (public.can_edit_plan(supervisor_id) and (status = 'draft' or public.is_plan_manager()));
+
+drop policy if exists visit_plan_items_select on public.visit_plan_items;
+create policy visit_plan_items_select on public.visit_plan_items for select
+  using (public.can_view_plan(supervisor_id));
+-- الإضافة فقط في خطة مسودة (المعتمدة مقفلة حتى إلغاء الاعتماد)
+drop policy if exists visit_plan_items_insert on public.visit_plan_items;
+create policy visit_plan_items_insert on public.visit_plan_items for insert
+  with check (public.can_edit_plan(supervisor_id) and exists (
+    select 1 from public.visit_plans p
+    where p.id = plan_id and p.supervisor_id = supervisor_id
+      and (p.status = 'draft' or public.is_plan_manager())));
+drop policy if exists visit_plan_items_update on public.visit_plan_items;
+create policy visit_plan_items_update on public.visit_plan_items for update
+  using (public.can_edit_plan(supervisor_id))
+  with check (public.can_edit_plan(supervisor_id));
+drop policy if exists visit_plan_items_delete on public.visit_plan_items;
+create policy visit_plan_items_delete on public.visit_plan_items for delete
+  using (public.can_edit_plan(supervisor_id) and exists (
+    select 1 from public.visit_plans p where p.id = plan_id
+      and (p.status = 'draft' or public.is_plan_manager())));
+grant select, insert, update, delete on public.visit_plans, public.visit_plan_items to authenticated;
+
+-- 5) حارس الخطة: الاعتماد وإلغاؤه بصلاحيته فقط، ولا اعتماد ذاتي لغير الأدمن
+create or replace function public.guard_visit_plan_update() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  new.supervisor_id := old.supervisor_id;
+  new.period_type := old.period_type;
+  new.period_start := old.period_start;
+  new.period_end := old.period_end;
+  new.created_by := old.created_by;
+  new.created_at := old.created_at;
+  new.updated_at := now();
+  if new.status is distinct from old.status then
+    if old.status = 'draft' and new.status = 'pending' then
+      -- إرسال للاعتماد: صاحب الخطة أو مدير الخطة
+      if not public.can_edit_plan(old.supervisor_id) then
+        raise exception 'لا يمكنك إرسال خطة مشرف آخر للاعتماد';
+      end if;
+      new.submitted_by := auth.uid();
+      new.submitted_at := now();
+      new.approved_by := null;
+      new.approved_at := null;
+    elsif new.status = 'approved' and old.status in ('draft','pending') then
+      if not (public.is_admin() or public.has_perm('approve_visit_plan')) then
+        raise exception 'ليست لديك صلاحية اعتماد خطة الزيارات';
+      end if;
+      new.approved_by := auth.uid();
+      new.approved_at := now();
+      new.submitted_by := old.submitted_by;
+      new.submitted_at := old.submitted_at;
+    elsif new.status = 'draft' and old.status in ('pending','approved') then
+      -- سحب الإرسال لصاحبها، وإلغاء الاعتماد/الإرجاع لصاحب صلاحية الاعتماد
+      if old.status = 'approved'
+         and not (public.is_admin() or public.has_perm('approve_visit_plan')) then
+        raise exception 'الخطة معتمدة؛ إلغاء الاعتماد للأدمن أو صاحب صلاحية الاعتماد فقط';
+      end if;
+      if old.status = 'pending'
+         and not (public.can_edit_plan(old.supervisor_id)
+                  or public.is_admin() or public.has_perm('approve_visit_plan')) then
+        raise exception 'لا يمكنك إرجاع هذه الخطة إلى مسودة';
+      end if;
+      new.approved_by := null;
+      new.approved_at := null;
+      new.submitted_by := null;
+      new.submitted_at := null;
+    else
+      raise exception 'انتقال حالة غير مسموح لخطة الزيارات';
+    end if;
+  else
+    new.approved_by := old.approved_by;
+    new.approved_at := old.approved_at;
+    new.submitted_by := old.submitted_by;
+    new.submitted_at := old.submitted_at;
+  end if;
+  return new;
+end; $$;
+drop trigger if exists visit_plans_guard_update on public.visit_plans;
+create trigger visit_plans_guard_update before update on public.visit_plans
+  for each row execute function public.guard_visit_plan_update();
+
+-- 6) حارس بنود الخطة: في الخطة المعتمدة لا يُعدَّل إلا حالة التنفيذ والربط بزيارة
+create or replace function public.guard_visit_plan_item() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare plan_status text;
+begin
+  if tg_op = 'DELETE' then
+    select status into plan_status from public.visit_plans where id = old.plan_id;
+    if plan_status <> 'draft' and not public.is_plan_manager() then
+      raise exception 'الخطة ليست مسودة ومقفلة على المشرف؛ التعديل للأدمن/صاحب صلاحية إدارة الخطة أو بعد إلغاء الاعتماد';
+    end if;
+    return old;
+  end if;
+  select status into plan_status from public.visit_plans where id = new.plan_id;
+  if tg_op = 'INSERT' then
+    if plan_status <> 'draft' and not public.is_plan_manager() then
+      raise exception 'الخطة ليست مسودة ومقفلة على المشرف؛ التعديل للأدمن/صاحب صلاحية إدارة الخطة أو بعد إلغاء الاعتماد';
+    end if;
+    new.created_by := coalesce(new.created_by, auth.uid());
+    return new;
+  end if;
+  new.plan_id := old.plan_id;
+  new.supervisor_id := old.supervisor_id;
+  new.created_by := old.created_by;
+  new.created_at := old.created_at;
+  new.updated_at := now();
+  if plan_status <> 'draft' and not public.is_plan_manager() then
+    -- للمشرف يُسمح فقط بتحديث حالة التنفيذ والربط بالزيارة المنفذة
+    new.school_name := old.school_name;
+    new.wilayat := old.wilayat;
+    new.specialist_name := old.specialist_name;
+    new.visit_date := old.visit_date;
+    new.visit_time := old.visit_time;
+    new.goal := old.goal;
+    new.notes := old.notes;
+  end if;
+  return new;
+end; $$;
+drop trigger if exists visit_plan_items_guard on public.visit_plan_items;
+create trigger visit_plan_items_guard before insert or update or delete on public.visit_plan_items
+  for each row execute function public.guard_visit_plan_item();
+
+-- تحقق: يجب أن يظهر الجدولان وعدد سياساتهما
+select 'visit_plans' as table_name, count(*) as policies from pg_policies
+  where schemaname = 'public' and tablename = 'visit_plans'
+union all
+select 'visit_plan_items', count(*) from pg_policies
+  where schemaname = 'public' and tablename = 'visit_plan_items';
