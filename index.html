@@ -458,9 +458,15 @@ let PRIVATE_SECTIONS = [
  ["أمن المعلومات مطبّق: حسابات مستخدمين منفصلة وكلمات مرور قوية وصلاحيات محددة للبوابة والأنظمة","duty"],
  ["النسخ الاحتياطي لبيانات المدرسة يتم دوريًا ويُحفظ في مكان آمن مع إمكانية الاسترجاع","duty"]]],
 ["متابعة وتحديث بيانات الطلبة والموظفين في البوابة التعليمية",[
+ ["قيد جميع طلبة المدرسة في البوابة التعليمية وتسجيلهم فيها","duty"],
  ["بيانات الطلبة الأساسية في البوابة التعليمية مكتملة ومحدّثة (الهوية، ولي الأمر، وسائل التواصل)","duty"],
+ ["التحقق من بيانات الطلبة في البوابة التعليمية وصحتها ومطابقتها للمستندات الرسمية","duty"],
+ ["ربط الطلبة بأولياء الأمور في البوابة التعليمية","duty"],
+ ["الالتزام بالسن القانوني لقبول الطلبة","duty",{"principal":true}],
+ ["توفر بطاقة الإقامة سارية المفعول للطلبة غير العمانيين","duty"],
  ["بيانات الموظفين (المعلمين والإداريين) في البوابة محدّثة ومطابقة للواقع الوظيفي","duty"],
- ["رصد غياب الطلبة والأعذار في البوابة يتم يوميًا وبانتظام","duty"],
+ ["رصد غياب الطلبة والأعذار في البوابة يتم يوميًا وبانتظام وسجل الغياب مفعّل بصورة صحيحة","duty"],
+ ["وجود سجل لمتابعة الطلبة في وسائل النقل المدرسية مفعّل ومحدّث","duty"],
  ["إدخال درجات الطلبة والتقارير الوصفية في البوابة وفق المواعيد المعتمدة واعتمادها","duty"],
  ["إجراءات القبول والتنقلات (المستجدون والمنقولون والمغادرون) منفذة في البوابة دون تأخير","duty"],
  ["متابعة نوافذ البوابة التعليمية المفتوحة وإغلاقها في مواعيدها دون ملاحظات معلقة","duty"]]],
@@ -479,10 +485,15 @@ let PRIVATE_SECTIONS = [
  ["عدد الطلبة المسجلين في البوابة التعليمية","number"],
  ["عدد الطلبة الفعلي في المدرسة","number"],
  ["الفرق بين البوابة والواقع (يُحسب تلقائيًا)","number"],
- ["مطابقة أعداد الطلبة في البوابة مع الواقع حسب الصفوف الدراسية","duty"],
+ ["تطابق قوائم الطلبة المستخرجة من البوابة التعليمية مع الواقع الفعلي للطلبة في الصفوف","duty"],
  ["مطابقة أعداد الطلبة في البوابة مع الواقع حسب الشُّعب","duty"],
  ["تصحيح فروق أعداد الطلبة بين البوابة والواقع ومعالجة أسبابها (تنقلات/انسحاب/تسجيل)","duty"],
  ["اعتماد إحصائية أعداد الطلبة النهائية ومطابقتها مع سجلات المدرسة الرسمية","duty",{"principal":true}]]],
+["قيد الهيئات والإدارة والمراسلات",[
+ ["استكمال إجراءات تعيين الهيئة الإدارية","duty",{"principal":true}],
+ ["استكمال إجراءات تعيين الهيئة التدريسية","duty",{"principal":true}],
+ ["وجود مدير مدرسة مسجل في البوابة التعليمية","duty",{"principal":true}],
+ ["التأكد من فاعلية نظام المراسلات والبريد الإلكتروني المدرسي","duty"]]],
 ["الملاحظات",[["ملاحظات المشرف","long"],["ملاحظات ومقترحات مدير المدرسة","long"]]]
 ];
 const OPTS = {
@@ -509,7 +520,7 @@ const NOTE_TEMPLATES = {
 const PRINCIPAL_SECTIONS = new Set([4,8,9]); // الالتزام المهني والسلوكي، المشاركة المؤسسية، الجدول المدرسي
 const PRINCIPAL_ITEMS = new Set(["5_0","5_2","6_4","8_6"]);
 const PRINCIPAL_BADGE = '<span class="badge">👤 يُسأل عنه مدير المدرسة</span>';
-const APP_VERSION="2026.12.21-9";
+const APP_VERSION="2026.12.21-10";
 const DEFAULT_SECTIONS=JSON.parse(JSON.stringify(SECTIONS));
 const DEFAULT_PRIVATE_SECTIONS=JSON.parse(JSON.stringify(PRIVATE_SECTIONS));
 let currentVisitType="specialist";
@@ -520,6 +531,20 @@ function visitTypeOf(v){ return v?.form_data?.visit_type||typeOfSchoolType(schoo
 function visitTypeLabel(t){ return t==="school"?"زيارة مدرسية":"زيارة أخصائي أنظمة مدرسية"; }
 function schoolTypeOfVisit(v){ return schoolTypeOfData(v?.form_data); }
 function sectionsForType(t){ return t==="school"?(APP_CONFIG.sectionsPrivate||DEFAULT_PRIVATE_SECTIONS):(APP_CONFIG.sections||DEFAULT_SECTIONS); }
+/* دمج بنود الزيارة المدرسية الجديدة في بنية محفوظة قديمة دون تكرار، مرة واحدة */
+function mergePrivateItemsV2(){
+  if(!APP_CONFIG.sectionsPrivate||(APP_CONFIG.privateItemsVersion||0)>=2) return;
+  const secs=APP_CONFIG.sectionsPrivate;
+  const NEW_ITEMS=new Set(["قيد جميع طلبة المدرسة في البوابة التعليمية وتسجيلهم فيها","التحقق من بيانات الطلبة في البوابة التعليمية وصحتها ومطابقتها للمستندات الرسمية","ربط الطلبة بأولياء الأمور في البوابة التعليمية","الالتزام بالسن القانوني لقبول الطلبة","توفر بطاقة الإقامة سارية المفعول للطلبة غير العمانيين","وجود سجل لمتابعة الطلبة في وسائل النقل المدرسية مفعّل ومحدّث","استكمال إجراءات تعيين الهيئة الإدارية","استكمال إجراءات تعيين الهيئة التدريسية","وجود مدير مدرسة مسجل في البوابة التعليمية","التأكد من فاعلية نظام المراسلات والبريد الإلكتروني المدرسي"]);
+  const has=t=>secs.some(sec=>sec[1].some(it=>it[0]===t));
+  DEFAULT_PRIVATE_SECTIONS.forEach(dsec=>{
+    let sec=secs.find(x=>x[0]===dsec[0]);
+    if(!sec){ sec=[dsec[0],[]]; const ni=secs.findIndex(x=>x[0]==="الملاحظات");
+      if(ni>=0) secs.splice(ni,0,sec); else secs.push(sec); }
+    dsec[1].forEach(it=>{ if(NEW_ITEMS.has(it[0])&&!has(it[0])) sec[1].push(JSON.parse(JSON.stringify(it))); });
+  });
+  APP_CONFIG.privateItemsVersion=2;
+}
 function visitSections(v){ return v?.form_data?._sections||sectionsForType(visitTypeOf(v)); }
 function notesFieldId(sections){ sections=sections||SECTIONS; for(let si=sections.length-1;si>=0;si--){ const ii=sections[si][1].findIndex(it=>it[0]==="ملاحظات المشرف"); if(ii>=0) return "f_"+si+"_"+ii; } return "f_10_0"; }
 function notesEl(){ return $(notesFieldId()); }
@@ -2241,6 +2266,7 @@ async function loadAppConfig(){
       appearance:{...DEFAULT_CONFIG.appearance,...(data.config.appearance||{})}};
       CONFIG_VERSION=data.version||0; }
   }catch(_){ /* نسخة افتراضية مدمجة */ }
+  mergePrivateItemsV2();
   applyConfig();
 }
 async function saveAppConfig(note){
