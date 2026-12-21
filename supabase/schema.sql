@@ -411,3 +411,44 @@ drop trigger if exists profiles_guard_update on public.profiles;
 create trigger profiles_guard_update
   before update on public.profiles
   for each row execute function public.guard_profile_update();
+
+-- ========== 8) حذف الأدمن دائمًا + إشعارات النظام (step13) ==========
+-- الأدمن يحذف أي زيارة في جميع الأوقات (حتى المعتمدة/المقفلة)،
+-- والمشرف صاحب الزيارة ضمن فترة السماحية فقط (5 أيام غير معتمدة، أو فتح استثنائي سارٍ)
+drop policy if exists visits_delete on public.visits;
+create policy visits_delete on public.visits for delete
+  using (
+    public.is_admin()
+    or (supervisor_id = auth.uid() and public.is_active_user() and (
+      (status <> 'approved' and created_at > now() - interval '5 days')
+      or (unlock_until is not null and unlock_until > now())))
+  );
+
+-- إشعارات داخل النظام عند حذف/تعديل/اعتماد زيارة (للمدير وصاحب الزيارة)،
+-- تبقى بعد حذف الزيارة (visit_id بدون مفتاح خارجي)
+create table if not exists public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  actor_id uuid references public.profiles (id) on delete set null,
+  actor_name text not null default '',
+  event_type text not null,
+  visit_id uuid,
+  school_name text not null default '',
+  specialist_name text not null default '',
+  details jsonb not null default '{}'::jsonb,
+  is_read boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists notifications_user_idx
+  on public.notifications (user_id, created_at desc);
+alter table public.notifications enable row level security;
+drop policy if exists notifications_select on public.notifications;
+create policy notifications_select on public.notifications for select
+  using (user_id = auth.uid() or public.is_admin());
+drop policy if exists notifications_insert on public.notifications;
+create policy notifications_insert on public.notifications for insert
+  with check (actor_id = auth.uid() and public.is_active_user());
+drop policy if exists notifications_update on public.notifications;
+create policy notifications_update on public.notifications for update
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update on public.notifications to authenticated;

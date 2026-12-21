@@ -50,6 +50,7 @@ html[data-theme="light"]{color-scheme:light}
 .barRow{display:flex;align-items:center;gap:8px;margin:7px 0;font-size:.85rem}.barRow span{flex:0 0 38%}
 .barTrack{flex:1;background:var(--border);border-radius:6px;height:14px;overflow:hidden}
 .barFill{height:100%;background:linear-gradient(90deg,var(--blue),var(--accent));border-radius:6px}
+.badge{display:inline-block;background:#fff3cd;color:#7a5c00;border:1px solid #ffe08a;border-radius:999px;padding:1px 9px;margin-inline-start:6px;font-size:.72rem;font-weight:700;vertical-align:middle}
 .chip{display:inline-block;background:var(--bg);border:1px solid var(--border);border-radius:999px;padding:2px 10px;margin:2px;font-size:.78rem}
 .filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .filters select,.filters input{padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--input);color:var(--text);font-family:inherit;font-size:.85rem}
@@ -147,7 +148,7 @@ canvas.sig{width:100%;max-width:420px;height:130px;border:1px dashed var(--borde
 <div class="card">
 <p id="registryStatus" class="muted">جارٍ التحميل...</p>
 <div style="overflow-x:auto"><table id="visitsTable" class="hidden">
-<thead><tr><th>المدرسة</th><th>الأخصائي</th><th>تاريخ الزيارة</th><th>النتيجة</th><th>تاريخ الحفظ</th><th>حالة التعديل</th><th class="no-print">إجراءات</th></tr></thead>
+<thead><tr><th>المدرسة</th><th>الأخصائي</th><th>رقم الزيارة</th><th>تاريخ الزيارة</th><th>النتيجة</th><th>تاريخ الحفظ</th><th>حالة التعديل</th><th>آخر عملية</th><th class="no-print">إجراءات</th></tr></thead>
 <tbody id="visitsBody"></tbody>
 </table></div>
 <div class="toolbar no-print" style="margin-top:10px"><button type="button" id="prevPageBtn" class="ghost">‹ السابق</button><span id="pageInfo" class="muted"></span><button type="button" id="nextPageBtn" class="ghost">التالي ›</button></div>
@@ -183,7 +184,7 @@ canvas.sig{width:100%;max-width:420px;height:130px;border:1px dashed var(--borde
 <div id="importView" class="hidden">
 <div class="card">
 <h3>استيراد البيانات الأساسية (المدارس والأخصائيون)</h3>
-<p class="muted">ملف Excel ‏(.xlsx/.xls) أو CSV بعناوين عربية مثل: اسم المدرسة، رمز المدرسة، جنس الطلبة، ولاية المدرسة، اسم الأخصائي، المسمى الوظيفي، الدرجة المالية، المؤهل العلمي والتخصص، سنوات الخبرة، سنة التعيين، الحالة الصحية، البريد الإلكتروني للأخصائي. تُحفظ السجلات في قاعدة البيانات وتُعبَّأ تلقائيًا في الاستمارة عند اختيار المدرسة أو الأخصائي. الاستيراد للمدير فقط.</p>
+<p class="muted">ملف Excel ‏(.xlsx/.xls) أو CSV بعناوين عربية مثل: اسم المدرسة، رمز المدرسة، جنس الطلبة، ولاية المدرسة، اسم الأخصائي، الرقم الوظيفي، المؤهل العلمي والتخصص، سنوات الخبرة، سنة التعيين، الحالة الصحية، البريد الإلكتروني للأخصائي. تُحفظ السجلات في قاعدة البيانات وتُعبَّأ تلقائيًا في الاستمارة عند اختيار المدرسة أو الأخصائي. الاستيراد للمدير فقط.</p>
 <div class="toolbar"><input type="file" id="importFile" accept=".xlsx,.xls,.csv">
 <button type="button" id="templateBtn2" class="secondary">⬇️ تنزيل قالب Excel جاهز</button></div>
 <div id="importPreview" style="margin-top:12px"></div>
@@ -206,6 +207,7 @@ canvas.sig{width:100%;max-width:420px;height:130px;border:1px dashed var(--borde
 <p id="visitMeta" class="muted"></p>
 <div id="compareBox" class="alerts hidden"></div>
 <div id="prevRecBox" class="alerts hidden"></div>
+<div id="visitHistoryBox" class="alerts hidden"></div>
 <form id="visitForm"><div id="formFields"></div></form>
 <div class="actions no-print">
 <button type="button" id="saveBtn">💾 حفظ الزيارة</button>
@@ -215,6 +217,7 @@ canvas.sig{width:100%;max-width:420px;height:130px;border:1px dashed var(--borde
 <button type="button" id="copyTemplateBtn" class="ghost hidden">📄 نسخ كقالب</button>
 <button type="button" id="approveBtn" class="hidden">✅ اعتماد الزيارة</button>
 <button type="button" id="unlockReqBtn" class="ghost hidden">🔓 طلب فتح</button>
+<button type="button" id="deleteVisitBtn" class="danger hidden">🗑️ حذف الزيارة</button>
 <button type="button" id="backBtn" class="ghost">رجوع للسجل</button>
 </div>
 <p id="saveStatus" class="muted" style="text-align:center"></p>
@@ -261,19 +264,17 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const SECTIONS = [
 ["بيانات الزيارة",[["العام الدراسي","text"],["رقم الزيارة","number"],["تاريخ الزيارة","date"],["اسم المشرف القائم بالزيارة","text"]]],
 ["البيانات الأساسية للمدرسة",[["اسم المدرسة","text"],["رمز المدرسة","text"],["جنس الطلبة","text"],["ولاية المدرسة","text"]]],
-["بيانات أخصائي الأنظمة المدرسية",[["اسم أخصائي الأنظمة المدرسية","text"],["المسمى الوظيفي","rank"],["الدرجة المالية","finrank"],["المؤهل العلمي والتخصص","text"],["سنوات الخبرة في مجال العمل","number"],["سنة التعيين","text"],["الحالة الصحية للأخصائي","text"],["هل سبق انتداب الأخصائي؟","yesno"]]],
+["بيانات أخصائي الأنظمة المدرسية",[["اسم أخصائي الأنظمة المدرسية","text"],["الرقم الوظيفي","text"],["المؤهل العلمي والتخصص","text"],["سنوات الخبرة في مجال العمل","number"],["سنة التعيين","text"],["الحالة الصحية للأخصائي","text"],["هل سبق انتداب الأخصائي؟","yesno"]]],
 ["تفاصيل الانتداب (إن وجد)",[["عدد المدارس المنتدب إليها كليًا وجزئيًا","number"],["الأعوام الدراسية التي انتُدب فيها الأخصائي كليًا أو جزئيًا","text"],["أسماء المدارس المنتدب إليها (كليًا وجزئيًا)","text"],["عدد المدارس المنتدب إليها كليًا","number"],["الأعوام الدراسية التي انتُدب فيها الأخصائي كليًا","text"],["أسماء المدارس المنتدب إليها كليًا","text"],["عدد المدارس المنتدب إليها جزئيًا","number"],["الأعوام الدراسية التي انتُدب فيها الأخصائي جزئيًا","text"],["أسماء المدارس المنتدب إليها جزئيًا","text"]]],
 ["الالتزام المهني والسلوكي",[["الالتزام بأخلاقيات المهنة والقوانين واللوائح والقرارات المنظمة للعمل سلوكًا وعملًا","duty"],["الالتزام بحضور الطابور المدرسي والمشاركة في تنظيمه","duty"],["المشاركة في أعمال المناوبة اليومية ومتابعة الانتظام الطلابي","duty"],["تعزيز الانتماء والولاء الوطني والوظيفي لدى منسوبي المدرسة","duty"],["غرس القيم والأخلاق الحميدة في المدرسة","duty"]]],
 ["التخطيط والتقارير",[["المشاركة في إعداد خطة المدرسة وتنفيذها وتقويمها","duty"],["وضع برنامج زمني لتنفيذ واجباته ومسؤولياته، يتضمن مهام وبرامج زمنية لتفعيل الأنظمة المدرسية المحوسبة، ضمن خطة المدرسة بإشراف مدير المدرسة","duty"],["إعداد تقارير دورية فصلية عن سير العمل وتحديات النظام، ورفعها لمدير المدرسة والمشرف المختص","duty"]]],
-["إدارة الأنظمة والبيانات المحوسبة",[["تقديم المعاونة الفنية في إدخال جميع أشكال وأنظمة بيانات العاملين بالمدرسة","duty"],["إعداد أنظمة البيانات الخاصة بالعاملين والطلبة باستخدام نظم تقنية المعلومات الحديثة","duty"],["متابعة تدفق البيانات والمعلومات الخاصة بالعاملين في المدرسة","duty"],["متابعة تفعيل جميع الأنظمة المحوسبة المعتمدة داخل المدرسة بفاعلية ودقة، والتأكد من فاعليتها في المرافق التعليمية لدعم عمليات التعليم والتقويم","duty"],["إدخال غياب الطلبة والأعذار المقدمة منهم في البوابة التعليمية بالتنسيق مع مجلس إدارة المدرسة","duty"],["إدخال المعلومات الأساسية الخاصة بالمدرسة والتحقق من مصداقيتها","duty"],["إدخال محددات الجدول المدرسي وحصص الاحتياط وجدول المناوبة في الأنظمة المحوسبة","duty"],["التنسيق مع إدارة المدرسة والهيئة التعليمية وأولياء الأمور لمتابعة بيانات الطلبة (المستجدين وغيرهم) وتحديثها، ومتابعة تدفقها ومعالجة المشكلات التقنية المرتبطة بها","duty"],["توزيع الطلبة على الشُّعب الاختيارية (للصف 11-12)","duty"],["متابعة إدخال درجات الطلبة والإجراءات المصاحبة بالتنسيق مع الإدارة والمعلمين ولجان الامتحانات","duty"],["متابعة إدخال التقارير الوصفية للطلبة بالبوابة التعليمية","duty"],["التأكد من استكمال نوافذ البوابة التعليمية الخاصة بنتائج الطلبة واعتمادها نهاية كل فصل دراسي","duty"],["التحقق من مصداقية التقارير والإحصائيات التي تقدمها الأنظمة المحوسبة","duty"],["التحقق من دقة وصحة بيانات الطلبة والمدرسة قبل اعتمادها في الأنظمة المحوسبة، والحفاظ على سلامتها وسريتها","duty"],["توظيف البرامج المحوسبة في أداء المهام الموكلة إليه","duty"]]],
-["التوعية والتدريب والتواصل المجتمعي",[["إدارة وتنفيذ خطط التثقيف والتوعية وتدريب أعضاء الهيئة التعليمية وبقية المستفيدين على استخدام الأنظمة المحوسبة المختلفة","duty"],["عدد البرامج التوعوية المنفذة","number"],["أسماء البرامج التوعوية","text"],["إدارة وتنفيذ وتوثيق خطط التوعية والإرشاد لنشر ثقافة الاستخدام الآمن والفاعل للأنظمة الإلكترونية بين الطلبة وأولياء الأمور والهيئة التعليمية والمجتمع المحلي، عبر الندوات واللقاءات الدورية","duty"],["توثيق التعاون بين المدرسة والبيت والمجتمع المحلي في مجال عمله","duty"],["الاشتراك في الدورات التدريبية لتطوير المهارات التي تتيحها الوزارة","duty"],["العمل على تطوير المعارف المهنية وتعزيز الخبرات العملية","duty"]]],
-["المشاركة المؤسسية",[["إجراء الاتصالات والتنسيق والمشاركة في الاجتماعات واللجان داخل وخارج المديرية","duty"],["المشاركة في أعمال الامتحانات والمراقبة والتصحيح، بما في ذلك تعليم الكبار ومحو الأمية","duty"],["المشاركة في إعداد البحوث والدراسات الميدانية وتوظيف نتائجها في مجال عمله","duty"],["المشاركة في عمليات تقويم أداء المدرسة","duty"],["المشاركة في أعمال المجالس واللجان المدرسية وحضور الاجتماعات المدرسية","duty"],["العمل على التجديد والتطوير وتقديم مقترحات لتطوير الأنظمة المحوسبة وتحسين أدائها بما يخدم الأداء المدرسي، في ضوء لوائح وأنظمة عمله","duty"],["المشاركة في عمليات التقويم الذاتي وتقويم أدائه الوظيفي","duty"],["القيام بما يُسند إليه من أعمال أخرى مماثلة بتكليف من مدير المدرسة أو المشرف المختص","duty"]]],
+["إدارة الأنظمة والبيانات المحوسبة",[["تقديم المعاونة الفنية في إدخال جميع أشكال وأنظمة بيانات العاملين بالمدرسة","duty"],["إعداد أنظمة البيانات الخاصة بالعاملين والطلبة باستخدام نظم تقنية المعلومات الحديثة","duty"],["متابعة تدفق البيانات والمعلومات الخاصة بالعاملين في المدرسة","duty"],["متابعة تفعيل جميع الأنظمة المحوسبة المعتمدة داخل المدرسة بفاعلية ودقة، والتأكد من فاعليتها في المرافق التعليمية لدعم عمليات التعليم والتقويم","duty"],["إدخال غياب الطلبة والأعذار المقدمة منهم في البوابة التعليمية بالتنسيق مع مجلس إدارة المدرسة","duty"],["إدخال محددات الجدول المدرسي وحصص الاحتياط وجدول المناوبة في الأنظمة المحوسبة","duty"],["التنسيق مع إدارة المدرسة والهيئة التعليمية وأولياء الأمور لمتابعة بيانات الطلبة (المستجدين وغيرهم) وتحديثها، ومتابعة تدفقها ومعالجة المشكلات التقنية المرتبطة بها","duty"],["توزيع الطلبة على الشُّعب الاختيارية (للصف 11-12)","duty"],["متابعة إدخال درجات الطلبة والإجراءات المصاحبة بالتنسيق مع الإدارة والمعلمين ولجان الامتحانات","duty"],["متابعة إدخال التقارير الوصفية للطلبة بالبوابة التعليمية","duty"],["التأكد من استكمال نوافذ البوابة التعليمية الخاصة بنتائج الطلبة واعتمادها نهاية كل فصل دراسي","duty"],["التحقق من مصداقية التقارير والإحصائيات التي تقدمها الأنظمة المحوسبة","duty"],["التحقق من دقة وصحة بيانات الطلبة والمدرسة قبل اعتمادها في الأنظمة المحوسبة، والحفاظ على سلامتها وسريتها","duty"]]],
+["التوعية والتدريب والتواصل المجتمعي",[["إدارة وتنفيذ خطط التثقيف والتوعية وتدريب أعضاء الهيئة التعليمية وبقية المستفيدين على استخدام الأنظمة المحوسبة المختلفة","duty"],["عدد البرامج التوعوية المنفذة","number"],["أسماء البرامج التوعوية","text"],["إدارة وتنفيذ وتوثيق خطط التوعية والإرشاد لنشر ثقافة الاستخدام الآمن والفاعل للأنظمة الإلكترونية بين الطلبة وأولياء الأمور والهيئة التعليمية والمجتمع المحلي، عبر الندوات واللقاءات الدورية","duty"],["توثيق التعاون بين المدرسة والبيت والمجتمع المحلي في مجال عمله","duty"],["الاشتراك في الدورات التدريبية لتطوير المهارات التي تتيحها الوزارة","duty"]]],
+["المشاركة المؤسسية",[["إجراء الاتصالات والتنسيق والمشاركة في الاجتماعات واللجان داخل وخارج المديرية","duty"],["المشاركة في أعمال الامتحانات والمراقبة والتصحيح، بما في ذلك تعليم الكبار ومحو الأمية","duty"],["المشاركة في إعداد البحوث والدراسات الميدانية وتوظيف نتائجها في مجال عمله","duty"],["المشاركة في عمليات تقويم أداء المدرسة","duty"],["العمل على التجديد والتطوير وتقديم مقترحات لتطوير الأنظمة المحوسبة وتحسين أدائها بما يخدم الأداء المدرسي، في ضوء لوائح وأنظمة عمله","duty"],["المشاركة في عمليات التقويم الذاتي وتقويم أدائه الوظيفي","duty"],["القيام بما يُسند إليه من أعمال أخرى مماثلة بتكليف من مدير المدرسة أو المشرف المختص","duty"]]],
 ["الجدول المدرسي",[["الجدول المدرسي مكتمل ومُصدَّر للبوابة التعليمية","check"],["الأخصائي متمكّن من إعداد الجدول المدرسي الآلي","check"],["من القائم بأعمال الجدول المدرسي","text"],["الجدول المدرسي محدَّث في البوابة التعليمية ومطابق للواقع","check"]]],
 ["الملاحظات",[["ملاحظات المشرف","long"],["ملاحظات ومقترحات مدير المدرسة","long"]]]
 ];
 const OPTS = {
-  rank:["","رابع","ثالث","ثاني","أول"],
-  finrank:["","العاشرة","التاسعة","الثامنة"],
   yesno:["","نعم","لا"],
   check:["","نعم","لا"],
   duty:["","نعم","جزئيًا","لا","لا ينطبق"]
@@ -285,7 +286,7 @@ const HEALTH_DETAILS = {
   "ضعيفة":["مرض مزمن","عجز جزئي","تحت علاج","يحتاج تخفيف أعباء","توصية طبية بالإعفاء من بعض المهام","أخرى"],
   "إجازة مرضية":["إجازة قصيرة","إجازة طويلة","إجازات متكررة","إجازة أمومة","أخرى"]
 };
-const WILAYATS = ["مسقط","مطرح","العامرات","بوشر","السيب","قريات","صلالة","طاقة","مرباط","سدح","رخيوت","ضلكوت","المزيونة","مقشن","شليم وجزر الحلانيات","ثمريت","نزوى","بهلاء","منح","الحمراء","أدم","إزكي","سمائل","بدبد","عبري","ينقل","ضنك","صحار","شناص","لوى","صحم","الخابورة","السويق","الرستاق","العوابي","نخل","وادي المعاول","بركاء","المصنعة","خصب","بخا","دبا","مدحاء","البريمي","محضة","السنينة","إبراء","المضيبي","بدية","القابل","وادي بني خالد","دماء والطائيين","صور","الكامل والوافي","جعلان بني بو حسن","جعلان بني بو علي","مصيرة","هيما","محوت","الدقم","الجازر"];
+const WILAYATS = ["الرستاق","العوابي","نخل","وادي المعاول","بركاء","المصنعة"]; // محافظة جنوب الباطنة فقط
 const QUALIFICATIONS = ["","دبلوم عام","دبلوم","بكالوريوس","ماجستير","دكتوراه","أخرى"];
 const SPECIALIZATIONS = ["","تقنية المعلومات","علوم الحاسب","نظم المعلومات","هندسة الحاسب","تكنولوجيا التعليم","إدارة أعمال","تربية","أخرى"];
 const NOTE_TEMPLATES = {
@@ -293,6 +294,10 @@ const NOTE_TEMPLATES = {
   "f_10_1":["تتعاون إدارة المدرسة مع الأخصائي وتدعم تفعيل الأنظمة المحوسبة.","يُقترح توفير دعم فني إضافي للأخصائي عند الحاجة."]
 };
 
+/* بنود مصدرها مدير المدرسة: أقسام كاملة وبنود محددة */
+const PRINCIPAL_SECTIONS = new Set([4,8,9]); // الالتزام المهني والسلوكي، المشاركة المؤسسية، الجدول المدرسي
+const PRINCIPAL_ITEMS = new Set(["5_0","5_2","6_4","8_6"]);
+const PRINCIPAL_BADGE = '<span class="badge">👤 يُسأل عنه مدير المدرسة</span>';
 let currentUser = null, currentProfile = null, visits = [], referenceRecords = [];
 let currentVisit = null; // {id, created_at, supervisor_id} أو null لزيارة جديدة
 let readOnly = false, importRows = [];
@@ -317,26 +322,26 @@ function optionsHtml(list, placeholder){
 }
 function fieldHtml(si, ii, label, type){
   const id = "f_"+si+"_"+ii, key = si+"_"+ii;
-  const wrap = inner => `<div class="row" id="row_${key}"><label for="${id}">${esc(label)}</label>${inner}</div>`;
+  const badge = (PRINCIPAL_ITEMS.has(key)||(PRINCIPAL_SECTIONS.has(si)&&(type==="duty"||type==="check"))) ? PRINCIPAL_BADGE : "";
+  const wrap = inner => `<div class="row" id="row_${key}"><label for="${id}">${esc(label)}${badge}</label>${inner}</div>`;
   if(key==="0_0"){ // العام الدراسي
     const y = new Date().getFullYear(); const years=[];
     for(let i=y-3;i<=y+1;i++) years.push(i+"/"+(i+1));
     return wrap(`<select id="${id}">${optionsHtml(["",...years])}</select>`);
   }
-  if(key==="0_1"){ // رقم الزيارة
-    const nums=[""]; for(let i=1;i<=10;i++) nums.push(String(i)); nums.push("أخرى");
-    return wrap(`<select id="${id}">${optionsHtml(nums)}</select><input id="${id}_other" class="hidden" placeholder="حدّد رقم الزيارة">`);
+  if(key==="0_1"){ // رقم الزيارة: تلقائي، للقراءة فقط
+    return wrap(`<input id="${id}" type="number" readonly title="يُحسب تلقائيًا من زيارات المدرسة في العام الدراسي" style="background:var(--bg);font-weight:bold"><span class="muted">يُحسب تلقائيًا</span>`);
   }
   if(key==="1_0") return wrap(`<input id="${id}" list="schoolList" autocomplete="off" placeholder="اختر أو اكتب اسم المدرسة"><datalist id="schoolList"></datalist>`);
   if(key==="1_2") return wrap(`<select id="${id}">${optionsHtml(["","ذكور","إناث","مختلط","أخرى"])}</select>`);
   if(key==="1_3") return wrap(`<select id="${id}">${optionsHtml(["",...WILAYATS])}</select>`);
   if(key==="2_0") return wrap(`<input id="${id}" list="specialistList" autocomplete="off" placeholder="اختر أو اكتب اسم الأخصائي"><datalist id="specialistList"></datalist>`);
-  if(key==="2_3") return wrap(`<select id="qualSel" aria-label="المؤهل العلمي">${optionsHtml(QUALIFICATIONS,"— المؤهل —")}</select><select id="specSel" aria-label="التخصص">${optionsHtml(SPECIALIZATIONS,"— التخصص —")}</select><input id="qualOther" class="hidden" placeholder="حدّد المؤهل/التخصص">`);
-  if(key==="2_4"){ const yrs=[""]; for(let i=0;i<=40;i++) yrs.push(String(i)); yrs.push("أكثر من 40");
+  if(key==="2_2") return wrap(`<select id="qualSel" aria-label="المؤهل العلمي">${optionsHtml(QUALIFICATIONS,"— المؤهل —")}</select><select id="specSel" aria-label="التخصص">${optionsHtml(SPECIALIZATIONS,"— التخصص —")}</select><input id="qualOther" class="hidden" placeholder="حدّد المؤهل/التخصص">`);
+  if(key==="2_3"){ const yrs=[""]; for(let i=0;i<=40;i++) yrs.push(String(i)); yrs.push("أكثر من 40");
     return wrap(`<select id="${id}">${optionsHtml(yrs)}</select>`); }
-  if(key==="2_5"){ const y=new Date().getFullYear(); const yrs=[""]; for(let i=y+1;i>=1990;i--) yrs.push(String(i));
+  if(key==="2_4"){ const y=new Date().getFullYear(); const yrs=[""]; for(let i=y+1;i>=1990;i--) yrs.push(String(i));
     return wrap(`<select id="${id}">${optionsHtml(yrs)}</select>`); }
-  if(key==="2_6") return wrap(`<select id="${id}">${optionsHtml(HEALTH)}</select>
+  if(key==="2_5") return wrap(`<select id="${id}">${optionsHtml(HEALTH)}</select>
     <span id="healthDetailWrap" class="hidden" style="flex:1 1 220px;display:flex;gap:8px;flex-wrap:wrap">
       <select id="healthDetail" aria-label="تفاصيل الحالة الصحية" style="flex:1 1 200px;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--input);color:var(--text);font-family:inherit"></select>
       <input id="healthOther" class="hidden" placeholder="حدّد الحالة الصحية" style="flex:1 1 200px;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--input);color:var(--text);font-family:inherit">
@@ -347,7 +352,8 @@ function fieldHtml(si, ii, label, type){
   if(key==="9_2") return wrap(`<select id="${id}">${optionsHtml(["","أخصائي الأنظمة نفسه","مدير المدرسة","مساعد المدير","معلم","لجنة الجدول","أخرى"])}</select><input id="${id}_other" class="hidden" placeholder="حدّد القائم بأعمال الجدول">`);
   if(type==="long"){
     const tpl = NOTE_TEMPLATES[id] ? `<select id="${id}_tpl" class="no-print" aria-label="قوالب جاهزة"><option value="">— قالب جاهز (اختياري) —</option>${NOTE_TEMPLATES[id].map(t=>`<option value="${esc(t)}">${esc(t.slice(0,60))}…</option>`).join("")}</select>` : "";
-    return wrap(tpl+`<textarea id="${id}"></textarea>`);
+    const smart = id==="f_10_0" ? `<button type="button" class="secondary no-print" onclick="generateSmartNotes(true)">✨ توليد/تحديث التحليل الذكي</button><span class="muted no-print" id="smartNotesHint">تُكتب الملاحظات تلقائيًا بناءً على النتائج، ويمكنك تعديلها والإضافة عليها.</span>` : "";
+    return wrap(tpl+smart+`<textarea id="${id}" style="flex-basis:100%"></textarea>`);
   }
   if(type==="text"||type==="number"||type==="date") return wrap(`<input id="${id}" type="${type}">`);
   const scored = (type==="duty"||type==="check");
@@ -405,12 +411,12 @@ function recalc(){
   $("totPts").textContent=s.tot; $("maxPts").textContent=s.max;
   $("pct").textContent=s.pct+"%"; $("ratingPill").textContent=s.rating;
   const sec3=document.querySelector('details[data-sec="3"]');
-  if(sec3) sec3.style.display = ($("f_2_7")?.value==="نعم") ? "" : "none";
+  if(sec3) sec3.style.display = ($("f_2_6")?.value==="نعم") ? "" : "none";
   const rw=$("row_9_2"); if(rw) rw.style.display = ($("f_9_1")?.value==="لا") ? "" : "none";
   const aw=$("f_7_0")?.value, awActive=(aw==="نعم"||aw==="جزئيًا");
   ["row_7_1","row_7_2"].forEach(id=>{ const r=$(id); if(r) r.style.display=awActive?"":"none"; });
   // الحالة الصحية
-  const health=$("f_2_6")?.value;
+  const health=$("f_2_5")?.value;
   const detailWrap=$("healthDetailWrap"), detailSel=$("healthDetail");
   if(detailWrap&&detailSel){
     if(health && health!=="جيدة"){
@@ -427,7 +433,7 @@ function recalc(){
     }
   }
   // حقول "أخرى"
-  [["f_0_1"],["f_9_2"]].forEach(([id])=>{ const o=$(id+"_other"); if(o) o.classList.toggle("hidden", $(id)?.value!=="أخرى"); });
+  [["f_9_2"]].forEach(([id])=>{ const o=$(id+"_other"); if(o) o.classList.toggle("hidden", $(id)?.value!=="أخرى"); });
   const qo=$("qualOther"); if(qo) qo.classList.toggle("hidden", !($("qualSel")?.value==="أخرى"||$("specSel")?.value==="أخرى"));
   // نسب الأقسام والتنبيه الذكي
   const weak=[];
@@ -435,7 +441,7 @@ function recalc(){
     let t=0,c=0;
     det.querySelectorAll("select.scored").forEach(sel=>{ const p=pts(sel.dataset.kind,sel.value); if(p!==null){t+=p;c++;} });
     const summary=det.querySelector("summary"), base=summary.dataset.base;
-    summary.textContent = (base&&c>0) ? base+" — "+Math.round(t/(c*2)*100)+"%" : base;
+    summary.textContent = ((base&&c>0) ? base+" — "+Math.round(t/(c*2)*100)+"%" : base) + (PRINCIPAL_SECTIONS.has(Number(det.dataset.sec)) ? " 👤 يُسأل عنه مدير المدرسة" : "");
     if(c>=2 && t/(c*2)<0.6) weak.push(base+" ("+Math.round(t/(c*2)*100)+"%)");
   });
   const alertBox=$("smartAlerts");
@@ -451,8 +457,8 @@ function collectForm(){
   const data={};
   document.querySelectorAll("#formFields input,#formFields select,#formFields textarea").forEach(el=>{ if(el.id) data[el.id]=el.value; });
   const q=$("qualSel")?.value||"", sp=$("specSel")?.value||"";
-  data.f_2_3=[q,sp].filter(Boolean).join(" - ");
-  if($("qualOther")?.value) data.f_2_3 += (data.f_2_3?" - ":"")+$("qualOther").value;
+  data.f_2_2=[q,sp].filter(Boolean).join(" - ");
+  if($("qualOther")?.value) data.f_2_2 += (data.f_2_2?" - ":"")+$("qualOther").value;
   return data;
 }
 function applyForm(data){
@@ -460,12 +466,12 @@ function applyForm(data){
   document.querySelectorAll("#formFields input,#formFields select,#formFields textarea").forEach(el=>{
     if(el.id && data[el.id]!==undefined) el.value=data[el.id];
   });
-  if(data.f_2_3 && !$("qualSel").value){
-    const parts=String(data.f_2_3).split(" - ");
+  if(data.f_2_2 && !$("qualSel").value){
+    const parts=String(data.f_2_2).split(" - ");
     if(QUALIFICATIONS.includes(parts[0])) $("qualSel").value=parts[0];
     if(SPECIALIZATIONS.includes(parts[1])) $("specSel").value=parts[1];
   }
-  if(!$("f_2_6").value) $("f_2_6").value="جيدة";
+  if(!$("f_2_5").value) $("f_2_5").value="جيدة";
   recalc();
   // إعادة تطبيق تفاصيل الحالة بعد بناء قائمتها
   if(data.healthDetail) $("healthDetail").value=data.healthDetail;
@@ -485,7 +491,7 @@ function newVisit(){
   const now=new Date(), y=now.getFullYear();
   $("f_0_0").value=(now.getMonth()>=8? y+"/"+(y+1) : (y-1)+"/"+y);
   $("f_0_2").value=now.toISOString().slice(0,10);
-  $("f_2_6").value="جيدة";
+  $("f_2_5").value="جيدة";
   if(currentProfile?.full_name) $("f_0_3").value=currentProfile.full_name;
   $("visitMeta").textContent="زيارة جديدة — لم تُحفظ بعد.";
   $("saveStatus").textContent="";
@@ -513,13 +519,13 @@ async function loadReference(){
 }
 function fillFromRecord(d){
   const map={school_name:"f_1_0",school_code:"f_1_1",student_gender:"f_1_2",wilayat:"f_1_3",
-    specialist_name:"f_2_0",job_title:"f_2_1",financial_grade:"f_2_2",experience_years:"f_2_4",
-    appointment_year:"f_2_5",health_status:"f_2_6",specialist_email:"specialistEmail",health_detail:"healthDetail",health_notes:"healthNotes"};
+    specialist_name:"f_2_0",employee_number:"f_2_1",experience_years:"f_2_3",
+    appointment_year:"f_2_4",health_status:"f_2_5",specialist_email:"specialistEmail",health_detail:"healthDetail",health_notes:"healthNotes"};
   Object.entries(map).forEach(([k,id])=>{ if(d[k]!==undefined&&d[k]!==""&&$(id)) $(id).value=String(d[k]); });
   if(d.qualification&&QUALIFICATIONS.includes(d.qualification)) $("qualSel").value=d.qualification;
   if(d.specialization&&SPECIALIZATIONS.includes(d.specialization)) $("specSel").value=d.specialization;
-  if(d.qualification_specialization) applyForm({f_2_3:d.qualification_specialization});
-  if(!$("f_2_6").value) $("f_2_6").value="جيدة";
+  if(d.qualification_specialization) applyForm({f_2_2:d.qualification_specialization});
+  if(!$("f_2_5").value) $("f_2_5").value="جيدة";
   recalc();
   if(d.health_detail) $("healthDetail").value=d.health_detail;
   recalc();
@@ -585,8 +591,8 @@ async function saveVisit(){
 }
 function exportCsv(){
   const list=visibleVisits();
-  const head=["المدرسة","الأخصائي","تاريخ الزيارة","المشرف","مجموع النقاط","النسبة %","التقييم","تاريخ الحفظ"];
-  const rows=list.map(v=>[v.school_name,v.specialist_name,v.visit_date,v.form_data?.f_0_3||"",v.total_score??"",v.percentage??"",v.rating||"",v.created_at]);
+  const head=["المدرسة","الولاية","الأخصائي","الرقم الوظيفي","رقم الزيارة","العام الدراسي","تاريخ الزيارة","المشرف","مجموع النقاط","النسبة %","التقييم","آخر عملية","تاريخ الحفظ"];
+  const rows=list.map(v=>[v.school_name,v.form_data?.f_1_3||"",v.specialist_name,v.form_data?.f_2_1||v.form_data?.employee_number||"",v.form_data?.f_0_1||"",v.form_data?.f_0_0||"",v.visit_date,v.form_data?.f_0_3||"",v.total_score??"",v.percentage??"",v.rating||"",lastOpText(v.id),v.created_at]);
   const csv="\ufeff"+[head,...rows].map(r=>r.map(c=>`"${String(c??"").replace(/"/g,'""')}"`).join(",")).join("\r\n");
   const a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
@@ -598,7 +604,7 @@ const HEADER_MAP={
   "اسم المدرسة":"school_name","المدرسة":"school_name","رمز المدرسة":"school_code","كود المدرسة":"school_code",
   "جنس الطلبة":"student_gender","جنس الطلاب":"student_gender","ولاية المدرسة":"wilayat","الولاية":"wilayat",
   "اسم الأخصائي":"specialist_name","اسم أخصائي الأنظمة المدرسية":"specialist_name","الأخصائي":"specialist_name",
-  "المسمى الوظيفي":"job_title","الدرجة المالية":"financial_grade",
+  "الرقم الوظيفي":"employee_number","رقم الوظيفة":"employee_number","الرقم الوظيفي للأخصائي":"employee_number",
   "المؤهل العلمي والتخصص":"qualification_specialization","المؤهل العلمي":"qualification","المؤهل":"qualification","التخصص":"specialization",
   "سنوات الخبرة":"experience_years","سنوات الخبرة في مجال العمل":"experience_years",
   "سنة التعيين":"appointment_year","الحالة الصحية":"health_status","الحالة الصحية للأخصائي":"health_status",
@@ -622,11 +628,14 @@ async function onImportFile(e){
     const wb=XLSX.read(buf,{type:"array"});
     const ws=wb.Sheets[wb.SheetNames[0]];
     const raw=XLSX.utils.sheet_to_json(ws,{defval:""});
+    let badWilayat=0;
     importRows=raw.map(row=>{
       const d={};
       Object.entries(row).forEach(([h,v])=>{ const k=HEADER_MAP[String(h).trim()]; if(k&&String(v).trim()!=="") d[k]=String(v).trim(); });
+      if(d.wilayat&&!WILAYATS.includes(d.wilayat)){ badWilayat++; delete d.wilayat; }
       return normalizeHealth(d);
     }).filter(d=>d.school_name||d.specialist_name);
+    if(badWilayat) setTimeout(()=>toast("⚠️ تنبيه: "+badWilayat+" سجلًا بولاية خارج محافظة جنوب الباطنة؛ قُبلت السجلات دون الولاية. الولايات المقبولة: "+WILAYATS.join("، "),true),50);
     const recognized=importRows.length;
     $("importPreview").innerHTML = recognized
       ? `<p>تم التعرف على <b>${recognized}</b> سجلًا. أول سجلات:</p><div style="overflow-x:auto"><table>
@@ -815,10 +824,11 @@ document.addEventListener("input",e=>{
 
 /* ================= الحزمة الاحترافية ================= */
 let profilesAll=[], assignedSchools=[], unlockRequests=[], regPage=1, formDirty=false, pendingFiles=[], currentAttachments=[], sigData={sig1:"",sig2:""};
+let activityAll=[], notificationsAll=[], lastSmartNotes="", notesUserEdited=false;
 const PAGE_SIZE=20;
 HEADER_MAP["البريد الإلكتروني للأخصائي"]="specialist_email"; HEADER_MAP["بريد الأخصائي"]="specialist_email"; HEADER_MAP["الإيميل"]="specialist_email"; HEADER_MAP["البريد الإلكتروني"]="specialist_email";
 function toast(msg,err){ const t=document.createElement("div"); t.className="toast"+(err?" err":""); t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.classList.add("show")); setTimeout(()=>{t.classList.remove("show"); setTimeout(()=>t.remove(),300);},3800); }
-async function logActivity(action,details){ try{ await sb.from("activity_log").insert({user_id:currentUser.id,action,details:details||{}}); }catch(_){} }
+async function logActivity(action,details){ try{ await sb.from("activity_log").insert({user_id:currentUser.id,action,details:{...(details||{}),actor_name:currentProfile?.full_name||currentUser?.email||"",actor_email:currentUser?.email||""}}); }catch(_){} }
 function isAdminUser(){ return currentProfile?.role==="admin"; }
 function roleName(r){ return r==="admin"?"مدير":r==="senior"?"مشرف أول":"مشرف"; }
 function visitStatus(v){ return v?.status||"draft"; }
@@ -853,8 +863,8 @@ function collectForm(){
   const data={};
   document.querySelectorAll("#formFields input,#formFields select,#formFields textarea").forEach(el=>{ if(el.id&&!el.id.startsWith("rec_")&&el.type!=="file") data[el.id]=el.value; });
   const q=$("qualSel")?.value||"",sp=$("specSel")?.value||"";
-  data.f_2_3=[q,sp].filter(Boolean).join(" - ");
-  if($("qualOther")?.value) data.f_2_3+=(data.f_2_3?" - ":"")+$("qualOther").value;
+  data.f_2_2=[q,sp].filter(Boolean).join(" - ");
+  if($("qualOther")?.value) data.f_2_2+=(data.f_2_2?" - ":"")+$("qualOther").value;
   data.specialist_email=$("specialistEmail")?.value.trim()||"";
   data.recommendations=collectRecs();
   data.evidence={}; document.querySelectorAll("[data-evidence]").forEach(el=>{ if(el.value.trim()) data.evidence[el.dataset.evidence]=el.value.trim(); });
@@ -862,11 +872,13 @@ function collectForm(){
   data.next_visit_date=$("nextVisitDate")?.value||"";
   data.signatures={sig1:sigData.sig1||"",sig2:sigData.sig2||""};
   data.attachments=currentAttachments||[];
+  data._v=3;
   return data;
 }
 function applyForm(data){
-  data=data||{};
+  data=migrateFormData(data||{});
   renderRecs(data.recommendations||[]);
+  if(data.f_1_3) ensureSelectOption("f_1_3",data.f_1_3);
   document.querySelectorAll("#formFields input,#formFields select,#formFields textarea").forEach(el=>{
     if(el.id&&data[el.id]!==undefined&&el.type!=="file") el.value=data[el.id]; });
   if($("specialistEmail")) $("specialistEmail").value=data.specialist_email||"";
@@ -875,10 +887,10 @@ function applyForm(data){
   if($("nextVisitDate")) $("nextVisitDate").value=data.next_visit_date||"";
   sigData={sig1:data.signatures?.sig1||"",sig2:data.signatures?.sig2||""};
   drawSigImages(); currentAttachments=data.attachments||[]; renderAttachments();
-  if(data.f_2_3&&!$("qualSel").value){ const parts=String(data.f_2_3).split(" - ");
+  if(data.f_2_2&&!$("qualSel").value){ const parts=String(data.f_2_2).split(" - ");
     if(QUALIFICATIONS.includes(parts[0])) $("qualSel").value=parts[0];
     if(SPECIALIZATIONS.includes(parts[1])) $("specSel").value=parts[1]; }
-  if(!$("f_2_6").value) $("f_2_6").value="جيدة";
+  if(!$("f_2_5").value) $("f_2_5").value="جيدة";
   recalc();
   if(data.healthDetail) $("healthDetail").value=data.healthDetail;
   if(data.healthOther) $("healthOther").value=data.healthOther;
@@ -975,21 +987,23 @@ function newVisit(templateData){
   }
   if(!$("f_0_0").value) $("f_0_0").value=(now.getMonth()>=8?y+"/"+(y+1):(y-1)+"/"+y);
   if(templateData||!$("f_0_2").value) $("f_0_2").value=now.toISOString().slice(0,10);
-  if(!$("f_2_6").value) $("f_2_6").value="جيدة";
+  if(!$("f_2_5").value) $("f_2_5").value="جيدة";
   if(currentProfile?.full_name&&!$("f_0_3").value) $("f_0_3").value=currentProfile.full_name;
   $("visitMeta").textContent=templateData?"زيارة جديدة منسوخة كقالب — عدّل ثم احفظ.":"زيارة جديدة — لم تُحفظ بعد. تُحفظ مسودة تلقائيًا في متصفحك.";
   $("saveStatus").textContent=""; formDirty=!!templateData;
-  setReadOnly(false); recalc(); updateFormButtons(); show("formView");
+  lastSmartNotes=""; notesUserEdited=false;
+  setReadOnly(false); recalc(); updateVisitNumber(); updateFormButtons(); renderVisitHistory(); show("formView");
 }
-function copyAsTemplate(v){ const d=JSON.parse(JSON.stringify(v.form_data||{}));
-  d.signatures={sig1:"",sig2:""}; d.attachments=[]; d.sig1date=""; d.sig2date="";
+function copyAsTemplate(v){ const d=JSON.parse(JSON.stringify(migrateFormData(v.form_data||{})));
+  d.signatures={sig1:"",sig2:""}; d.attachments=[]; d.sig1date=""; d.sig2date=""; d.f_0_1="";
   newVisit(d); toast("نُسخت الزيارة كقالب لزيارة جديدة."); }
 function openVisit(v){ currentVisit=v; pendingFiles=[]; applyForm(v.form_data);
   const info=deadlineInfo(v),editable=!info.locked&&info.mine;
   $("visitMeta").textContent="تاريخ أول حفظ: "+fmtDateTime(v.created_at)+" — "+info.text+" — الحالة: "+({draft:"مسودة",submitted:"مقدّمة",approved:"معتمدة"}[visitStatus(v)]||visitStatus(v))
     +(v.admin_comment?" — تعليق المدير: "+v.admin_comment:"")+(info.mine?"":" — زيارة مشرف آخر (قراءة فقط)");
   $("saveStatus").textContent=""; formDirty=false;
-  setReadOnly(!editable); updateFormButtons(); show("formView");
+  lastSmartNotes=""; notesUserEdited=false;
+  setReadOnly(!editable); updateFormButtons(); renderVisitHistory(); show("formView");
 }
 function updateFormButtons(){
   const v=currentVisit,info=v?deadlineInfo(v):null;
@@ -998,6 +1012,7 @@ function updateFormButtons(){
   $("emailBtn").classList.toggle("hidden",!v);
   $("copySummaryBtn").classList.toggle("hidden",!v);
   $("copyTemplateBtn").classList.toggle("hidden",!v);
+  $("deleteVisitBtn").classList.toggle("hidden",!(v&&(isAdminUser()||(!info.locked&&info.mine))));
 }
 /* إيميل الأخصائي */
 function visitSummaryText(v){
@@ -1008,6 +1023,7 @@ function visitSummaryText(v){
     if((it[1]==="duty"&&(val==="لا"||val==="جزئيًا"))||(it[1]==="check"&&val==="لا")) weaknesses.push(it[0]+" ("+val+")"); }));
   const lines=[`استمارة زيارة أخصائي الأنظمة المدرسية`,
    `المدرسة: ${v.school_name||d.f_1_0||""}`,`الأخصائي: ${v.specialist_name||d.f_2_0||""}`,
+   `رقم الزيارة: ${d.f_0_1||""} — العام الدراسي: ${d.f_0_0||""}`,`الرقم الوظيفي للأخصائي: ${d.f_2_1||d.employee_number||""}`,
    `تاريخ الزيارة: ${v.visit_date||d.f_0_2||""}`,`المشرف: ${d.f_0_3||""}`,
    `النقاط: ${v.total_score??""} — النسبة: ${v.percentage??""}% — التقييم: ${v.rating||""}`,"",
    "نسب المحاور:",...SECTIONS.map((s,i)=>secs[i]!==null?`- ${s[0]}: ${secs[i]}%`:"").filter(Boolean),"",
@@ -1072,7 +1088,7 @@ async function deleteReference(id){ if(!confirm("حذف هذا السجل الأ
   toast("حُذف السجل ✓"); logActivity("reference_delete",{id}); await loadReference(); }
 function downloadTemplate(){
   const rows=[{"اسم المدرسة":"مدرسة مثال","رمز المدرسة":"1234","جنس الطلبة":"ذكور","ولاية المدرسة":"السيب",
-   "اسم الأخصائي":"أخصائي مثال","البريد الإلكتروني للأخصائي":"specialist@example.com","المسمى الوظيفي":"ثاني","الدرجة المالية":"التاسعة",
+   "اسم الأخصائي":"أخصائي مثال","البريد الإلكتروني للأخصائي":"specialist@example.com","الرقم الوظيفي":"12345",
    "المؤهل العلمي":"بكالوريوس","التخصص":"تقنية المعلومات","سنوات الخبرة":"5","سنة التعيين":"2020","الحالة الصحية":"جيدة"}];
   const ws=XLSX.utils.json_to_sheet(rows),wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,ws,"البيانات الأساسية"); XLSX.writeFile(wb,"قالب-البيانات-الأساسية.xlsx");
@@ -1085,6 +1101,7 @@ async function loadVisits(){
   if(error){ $("registryStatus").textContent="تعذّر تحميل الزيارات: "+error.message; return; }
   visits=data||[];
   try{ const {data:pr}=await sb.from("profiles").select("*").order("created_at"); profilesAll=pr||[]; }catch(_){}
+  await loadActivityData();
   populateFilters(); renderVisits(); renderDashboard();
 }
 function populateFilters(){
@@ -1092,7 +1109,7 @@ function populateFilters(){
     el.innerHTML=`<option value="">${all}</option>`+[...new Set(vals.filter(Boolean))].sort().map(v=>`<option>${esc(v)}</option>`).join("");
     el.value=cur; };
   fill("filterSchool",visits.map(v=>v.school_name),"كل المدارس");
-  fill("filterWilayat",visits.map(v=>v.form_data?.f_1_3),"كل الولايات");
+  fill("filterWilayat",WILAYATS,"كل ولايات جنوب الباطنة");
   fill("filterYear",visits.map(v=>v.form_data?.f_0_0),"كل الأعوام");
   const sup=$("filterSupervisor"),cur=sup.value;
   sup.innerHTML=`<option value="">كل المشرفين</option>`+profilesAll.map(p=>`<option value="${p.id}">${esc(p.full_name||p.email)}</option>`).join("");
@@ -1135,15 +1152,17 @@ function renderVisits(){
   $("visitsBody").innerHTML=pageList.map(v=>{
     const info=deadlineInfo(v),editable=!info.locked&&info.mine;
     return `<tr><td>${esc(v.school_name||"—")}</td><td>${esc(v.specialist_name||"—")}</td>
+     <td>${esc(v.form_data?.f_0_1||"—")}</td>
      <td>${esc(v.visit_date||"—")}</td><td>${esc(v.rating||"—")}${v.percentage!=null?" ("+v.percentage+"%)":""}</td>
      <td>${fmtDateTime(v.created_at)}</td><td>${esc(info.text)}<br><span class="muted">${({draft:"مسودة",submitted:"مقدّمة",approved:"معتمدة ✓"}[visitStatus(v)]||"")}</span></td>
+     <td>${esc(lastOpText(v.id))}</td>
      <td class="no-print"><div style="display:flex;gap:5px;flex-wrap:wrap">
       <button type="button" class="secondary" data-open="${v.id}">${editable?"فتح/تعديل":"فتح"}</button>
       <button type="button" class="ghost" data-copy="${v.id}">نسخ كقالب</button>
       <button type="button" class="ghost" data-email="${v.id}">📧 إيميل</button>
       ${isAdminUser()&&visitStatus(v)!=="approved"?`<button type="button" class="ghost" data-approve="${v.id}">اعتماد</button>`:""}
       ${info.locked&&info.mine?`<button type="button" class="ghost" data-unlock="${v.id}">طلب فتح</button>`:""}
-      ${editable?`<button type="button" class="danger" data-del="${v.id}">حذف</button>`:""}
+      ${(editable||isAdminUser())?`<button type="button" class="danger" data-del="${v.id}">حذف</button>`:""}
      </div></td></tr>`;
   }).join("");
   const bind=(attr,fn)=>document.querySelectorAll("["+attr+"]").forEach(b=>b.onclick=()=>fn(visits.find(v=>v.id===b.getAttribute(attr))));
@@ -1151,15 +1170,31 @@ function renderVisits(){
   bind("data-approve",approveVisit); bind("data-unlock",requestUnlock);
   document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>deleteVisit(b.dataset.del));
 }
-async function deleteVisit(id){ if(!confirm("حذف هذه الزيارة نهائيًا؟")) return;
+async function deleteVisit(id){
+  const v=visits.find(x=>x.id===id)||currentVisit;
+  const info=v?deadlineInfo(v):null;
+  const canDelete=v&&(isAdminUser()||(!info.locked&&info.mine));
+  if(!canDelete){ toast("لا يمكنك حذف هذه الزيارة: الحذف للمشرف ضمن فترة السماحية، وللأدمن في جميع الأوقات.",true); return; }
+  const msg=isAdminUser()
+    ? "⚠️ تأكيد حذف الأدمن\n\nسيُحذف نهائيًا:\nالمدرسة: "+(v.school_name||"")+"\nالأخصائي: "+(v.specialist_name||"")+"\nتاريخ الزيارة: "+(v.visit_date||"")+"\nرقم الزيارة: "+(v.form_data?.f_0_1||"")+"\nالحالة: "+({draft:"مسودة",submitted:"مقدّمة",approved:"معتمدة"}[visitStatus(v)]||"")+"\n\nلا يمكن التراجع. هل أنت متأكد؟"
+    : "حذف هذه الزيارة نهائيًا؟\nالمدرسة: "+(v.school_name||"")+" — الأخصائي: "+(v.specialist_name||"")+" — التاريخ: "+(v.visit_date||"");
+  if(!confirm(msg)) return;
+  const snapshot={visit_id:id,school:v.school_name||"",specialist:v.specialist_name||"",visit_date:v.visit_date||"",visit_number:v.form_data?.f_0_1||"",owner_id:v.supervisor_id};
+  await createVisitNotification("visit_delete",snapshot);
   const {error}=await sb.from("visits").delete().eq("id",id);
-  if(error){ toast("تعذّر الحذف: "+error.message,true); return; }
-  toast("حُذفت الزيارة ✓"); logActivity("visit_delete",{visit_id:id}); await loadVisits(); }
+  if(error){ toast("تعذّر الحذف: "+error.message+" (تأكد من تشغيل step13-visit-updates.sql)",true); return; }
+  await logActivity("visit_delete",snapshot);
+  toast("حُذفت الزيارة ✓ وسُجّل الإشعار في النظام.");
+  if(currentVisit?.id===id){ currentVisit=null; show("registryView"); }
+  await loadVisits();
+  offerEmailNotification("حذف",snapshot);
+}
 async function approveVisit(v){ if(!v) return;
   const comment=prompt("تعليق المدير على الاعتماد (اختياري):","")??null; if(comment===null) return;
   const {error}=await sb.from("visits").update({status:"approved",approved_by:currentUser.id,approved_at:new Date().toISOString(),admin_comment:comment}).eq("id",v.id);
   if(error){ toast("تعذّر الاعتماد: "+error.message+" (تأكد من تشغيل ملف SQL الشامل)",true); return; }
-  toast("اعتُمدت الزيارة وقُفلت ✓"); logActivity("visit_approve",{visit_id:v.id});
+  toast("اعتُمدت الزيارة وقُفلت ✓"); await logActivity("visit_approve",{visit_id:v.id,school:v.school_name,owner_id:v.supervisor_id});
+  await createVisitNotification("visit_approve",{visit_id:v.id,school:v.school_name||"",specialist:v.specialist_name||"",visit_date:v.visit_date||"",owner_id:v.supervisor_id});
   await loadVisits(); if(currentVisit?.id===v.id) openVisit(visits.find(x=>x.id===v.id)); }
 async function requestUnlock(v){ if(!v) return;
   const reason=prompt("سبب طلب فتح الزيارة المقفلة (سيصل للمدير):"); if(!reason?.trim()) return;
@@ -1168,6 +1203,7 @@ async function requestUnlock(v){ if(!v) return;
   toast("أُرسل طلب الفتح للمدير ✓"); logActivity("unlock_request",{visit_id:v.id}); }
 async function saveVisit(){
   if(readOnly) return;
+  updateVisitNumber();
   const data=collectForm(),s=score();
   if(!data.f_1_0?.trim()){ toast("أدخل اسم المدرسة قبل الحفظ.",true); return; }
   const row={form_data:data,school_name:data.f_1_0.trim(),specialist_name:(data.f_2_0||"").trim(),
@@ -1185,14 +1221,16 @@ async function saveVisit(){
   $("visitMeta").textContent="تاريخ أول حفظ: "+fmtDateTime(currentVisit.created_at)+" — "+deadlineInfo(currentVisit).text;
   $("saveStatus").textContent="تم الحفظ ✓ "+new Date().toLocaleTimeString("ar-OM");
   toast("حُفظت الزيارة ✓ يمكنك إرسالها بالإيميل للأخصائي من زر «إرسال بالإيميل».");
-  logActivity(isNew?"visit_create":"visit_update",{visit_id:currentVisit.id,school:currentVisit.school_name});
+  await logActivity(isNew?"visit_create":"visit_update",{visit_id:currentVisit.id,school:currentVisit.school_name,specialist:currentVisit.specialist_name,visit_date:currentVisit.visit_date,visit_number:data.f_0_1||"",owner_id:currentVisit.supervisor_id});
+  if(!isNew) await createVisitNotification("visit_update",{visit_id:currentVisit.id,school:currentVisit.school_name||"",specialist:currentVisit.specialist_name||"",visit_date:currentVisit.visit_date||"",visit_number:data.f_0_1||"",owner_id:currentVisit.supervisor_id});
   updateFormButtons(); updateComparison(); updatePrevRecs();
-  await loadVisits();
+  await loadVisits(); renderVisitHistory();
+  if(!isNew) offerEmailNotification("تعديل",{visit_id:currentVisit.id,school:currentVisit.school_name||"",specialist:currentVisit.specialist_name||"",visit_date:currentVisit.visit_date||"",visit_number:data.f_0_1||"",owner_id:currentVisit.supervisor_id});
 }
 /* تصدير وتقارير */
 function exportRows(){ return visibleVisits().map(v=>{ const d=v.form_data||{};
   return {"المدرسة":v.school_name,"رمز المدرسة":d.f_1_1||"","الولاية":d.f_1_3||"","الأخصائي":v.specialist_name,
-   "بريد الأخصائي":d.specialist_email||"","المشرف":d.f_0_3||"","العام الدراسي":d.f_0_0||"","رقم الزيارة":d.f_0_1||"",
+   "الرقم الوظيفي":d.f_2_1||d.employee_number||"","بريد الأخصائي":d.specialist_email||"","المشرف":d.f_0_3||"","العام الدراسي":d.f_0_0||"","رقم الزيارة":d.f_0_1||"",
    "تاريخ الزيارة":v.visit_date||"","النقاط":v.total_score??"","النسبة %":v.percentage??"","التقييم":v.rating||"",
    "الحالة":({draft:"مسودة",submitted:"مقدّمة",approved:"معتمدة"}[visitStatus(v)]||""),
    "التوصية الختامية":d.final_recommendation||"","الزيارة القادمة":d.next_visit_date||"",
@@ -1245,7 +1283,8 @@ function renderDashboard(forReport){
   const target=currentProfile?.monthly_target||0;
   const myMonth=monthList.filter(v=>v.supervisor_id===currentUser?.id).length;
   const totalTarget=profilesAll.reduce((a,p)=>a+(p.monthly_target||0),0);
-  const notes=notifications();
+  const sysNotes=notificationsAll.filter(n=>!n.is_read).slice(0,6).map(n=>notificationText(n));
+  const notes=[...sysNotes,...notifications()];
   box.innerHTML=`
    <div class="statGrid">
     <div class="stat"><b>${list.length}</b><span>إجمالي الزيارات الظاهرة لك</span></div>
@@ -1255,7 +1294,7 @@ function renderDashboard(forReport){
     ${target?`<div class="stat"><b>${myMonth}/${target}</b><span>إنجازك الشهري مقابل الهدف</span></div>`:""}
     ${isAdminUser()&&totalTarget?`<div class="stat"><b>${monthList.length}/${totalTarget}</b><span>إنجاز الفريق مقابل الأهداف</span></div>`:""}
    </div>
-   ${notes.length?`<div class="alerts"><b>🔔 تنبيهات</b><ul style="margin:6px 0;padding-inline-start:18px">${notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul></div>`:""}
+   ${notes.length?`<div class="alerts"><b>🔔 تنبيهات</b><ul style="margin:6px 0;padding-inline-start:18px">${notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>${notificationsAll.some(n=>!n.is_read)?'<button type="button" class="ghost no-print" onclick="markNotificationsRead()">تعليم إشعارات النظام كمقروءة</button>':""}</div>`:""}
    <div class="twoCol">
     <div class="card"><h3>توزيع التقييمات</h3>${ratings.map(r=>bar(r,list.filter(v=>v.rating===r).length,Math.max(1,list.length))).join("")}</div>
     <div class="card"><h3>أضعف المحاور (متوسط %)</h3>${weakest.length?weakest.map(s=>bar(s.name,s.avg,100,"%")).join(""):'<p class="muted">لا توجد بيانات كافية بعد.</p>'}</div>
@@ -1347,7 +1386,7 @@ async function loadActivity(){ const body=$("activityBody"); if(!body) return;
   const names={visit_create:"إنشاء زيارة",visit_update:"تعديل زيارة",visit_delete:"حذف زيارة",visit_approve:"اعتماد زيارة",
    supervisor_add:"إضافة مشرف",supervisor_enable:"تفعيل مشرف",supervisor_disable:"إيقاف مشرف",supervisor_update:"تحديث مشرف",
    import:"استيراد بيانات",email_visit:"إرسال إيميل",unlock_request:"طلب فتح",unlock_decide:"قرار فتح",
-   credentials_sent:"إرسال بيانات دخول",password_reset_sent:"إرسال رابط استعادة",password_changed:"تغيير كلمة المرور",export_excel:"تصدير Excel",backup_json:"نسخة احتياطية",reference_update:"تعديل سجل أساسي",reference_delete:"حذف سجل أساسي"};
+   credentials_sent:"إرسال بيانات دخول",notification_email:"إشعار إيميل",password_reset_sent:"إرسال رابط استعادة",password_changed:"تغيير كلمة المرور",export_excel:"تصدير Excel",backup_json:"نسخة احتياطية",reference_update:"تعديل سجل أساسي",reference_delete:"حذف سجل أساسي"};
   $("activityStatus").textContent="آخر "+(data||[]).length+" نشاطًا";
   body.innerHTML=(data||[]).map(a=>{ const p=profilesAll.find(x=>x.id===a.user_id);
     return `<tr><td>${fmtDateTime(a.created_at)}</td><td>${esc(p?.full_name||p?.email||"")}</td><td>${esc(names[a.action]||a.action)}</td><td>${esc(JSON.stringify(a.details||{}))}</td></tr>`; }).join("");
@@ -1384,6 +1423,7 @@ $("searchBox").addEventListener("input",()=>{ regPage=1; });
 $("prevPageBtn").onclick=()=>{ if(regPage>1){regPage--; renderVisits();} };
 $("nextPageBtn").onclick=()=>{ regPage++; renderVisits(); };
 $("emailBtn").onclick=()=>emailVisit();
+$("deleteVisitBtn").onclick=()=>{ if(currentVisit) deleteVisit(currentVisit.id); };
 $("copySummaryBtn").onclick=()=>copySummary();
 $("copyTemplateBtn").onclick=()=>{ if(currentVisit) copyAsTemplate(currentVisit); };
 $("approveBtn").onclick=()=>approveVisit(currentVisit);
@@ -1393,8 +1433,12 @@ document.addEventListener("change",e=>{ if(e.target.id==="attachInput"){
   for(const f of files){ if(f.size>10*1024*1024){ toast("الملف "+f.name+" أكبر من 10MB.",true); continue; } pendingFiles.push(f); }
   e.target.value=""; renderAttachments(); formDirty=true;
   toast(currentVisit?"ستُرفع المرفقات عند حفظ الزيارة.":"ستُرفع المرفقات بعد أول حفظ للزيارة."); }});
-document.addEventListener("input",e=>{ if(e.target.closest("#formFields")){ formDirty=true; saveDraft();
-  if(e.target.id==="f_1_0"||e.target.id==="f_2_0"){ updateComparison(); updatePrevRecs(); } }});
+document.addEventListener("input",e=>{ if(e.target.closest("#formFields")){ formDirty=true;
+  if(e.target.id==="f_10_0"&&e.target.value!==lastSmartNotes){ notesUserEdited=true; const h=$("smartNotesHint"); if(h) h.textContent="عدّلت الملاحظات يدويًا؛ لن تُستبدل تلقائيًا. اضغط «توليد/تحديث التحليل الذكي» لتحديثها من النتائج."; }
+  if(["f_1_0","f_2_0","f_0_0"].includes(e.target.id)) updateVisitNumber();
+  saveDraft();
+  if(e.target.id==="f_1_0"||e.target.id==="f_2_0"){ updateComparison(); updatePrevRecs(); }
+  maybeAutoSmartNotes(); }});
 /* الوضع الليلي */
 function applyTheme(t){ document.documentElement.dataset.theme=t; $("themeBtn").textContent=t==="dark"?"☀️":"🌙";
   try{ localStorage.setItem("theme",t); }catch(_){} }
@@ -1402,6 +1446,154 @@ applyTheme(localStorage.getItem("theme")||(matchMedia("(prefers-color-scheme: da
 $("themeBtn").onclick=()=>applyTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(()=>{});
 buildForm(); renderRecs([]); initSig("sigCanvas1","sig1"); initSig("sigCanvas2","sig2"); drawSigImages(); recalc();
+/* ================= تحديثات: رقم تلقائي، تحليل ذكي، إشعارات، سجل متابعة ================= */
+function ensureSelectOption(id,val){ const el=$(id); if(!el||!val) return;
+  if(![...el.options].some(o=>o.value===val)){ const o=document.createElement("option"); o.value=val; o.textContent=val+" (قيمة سابقة)"; el.appendChild(o); } }
+/* ترحيل بيانات زيارة قديمة: حذف المسمى/الدرجة وإضافة الرقم الوظيفي، وحذف بنود مكررة */
+function migrateFormData(data){
+  if(!data||data._v>=3) return data||{};
+  const d={...data};
+  if(d.f_2_7!==undefined){ // الصيغة الأصلية: f_2_1 مسمى، f_2_2 درجة، f_2_3 مؤهل... f_2_7 انتداب
+    d.f_2_1=d.employee_number||"";
+    d.f_2_2=d.f_2_3||""; d.f_2_3=d.f_2_4||""; d.f_2_4=d.f_2_5||""; d.f_2_5=d.f_2_6||""; d.f_2_6=d.f_2_7||"";
+    delete d.f_2_7;
+  }
+  // بنود محذوفة أصلية: 6_5 و6_14، 7_6، 8_4 — إزاحة ما بعدها
+  const shift=(sec,deleted)=>{ const vals={};
+    Object.keys(d).filter(k=>k.startsWith("f_"+sec+"_")).forEach(k=>{ vals[Number(k.split("_")[2])]=d[k]; delete d[k]; });
+    Object.entries(vals).forEach(([i,v])=>{ i=Number(i); if(deleted.includes(i)) return;
+      const ni=i-deleted.filter(x=>x<i).length; d["f_"+sec+"_"+ni]=v; }); };
+  shift(6,[5,14]); shift(7,[6]); shift(8,[4]);
+  d._v=3;
+  return d;
+}
+/* رقم الزيارة تلقائي */
+function computeVisitNumber(){
+  const school=$("f_1_0")?.value.trim(), year=$("f_0_0")?.value, spec=$("f_2_0")?.value.trim();
+  if(!school) return "";
+  const n=visits.filter(v=>(!currentVisit||v.id!==currentVisit.id)
+    && v.school_name===school
+    && (!year||v.form_data?.f_0_0===year)
+    && (!spec||v.specialist_name===spec)).length;
+  return String(n+1);
+}
+function updateVisitNumber(){
+  const el=$("f_0_1"); if(!el||currentVisit) return; // زيارة قائمة: يبقى رقمها
+  el.value=computeVisitNumber();
+}
+/* تحليل ذكي لملاحظات المشرف */
+function smartNotesText(){
+  const s=score(); if(!s.cnt) return "";
+  const data=collectForm(), secs=sectionPcts(data);
+  const strengths=[],weaknesses=[];
+  SECTIONS.forEach((sec,si)=>sec[1].forEach((it,ii)=>{ const val=data["f_"+si+"_"+ii];
+    if(it[1]==="duty"&&val==="نعم") strengths.push(it[0]);
+    if((it[1]==="duty"&&(val==="لا"||val==="جزئيًا"))||(it[1]==="check"&&val==="لا")) weaknesses.push(it[0]+" ("+val+")"); }));
+  const secList=SECTIONS.map((sec,i)=>({name:sec[0],pct:secs[i]})).filter(x=>x.pct!==null);
+  const best=[...secList].sort((a,b)=>b.pct-a.pct)[0], worst=[...secList].sort((a,b)=>a.pct-b.pct)[0];
+  const prev=prevVisit();
+  const lines=[];
+  lines.push("بناءً على نتائج هذه الزيارة، حقق الأخصائي نسبة "+s.pct+"% بتقييم «"+s.rating+"» ("+s.tot+" من "+s.max+" نقطة).");
+  if(best&&worst&&best.name!==worst.name)
+    lines.push("أقوى المحاور: "+best.name+" ("+best.pct+"%)، وأضعفها: "+worst.name+" ("+worst.pct+"%)، ويُوصى بالتركيز على تطوير المحور الأضعف في الفترة القادمة.");
+  if(strengths.length) lines.push("من أبرز نقاط القوة: "+strengths.slice(0,3).join("؛ ")+".");
+  if(weaknesses.length) lines.push("نقاط تحتاج إلى تطوير ومتابعة: "+weaknesses.slice(0,4).join("؛ ")+".");
+  else lines.push("لم تُرصد بنود ضعيفة في هذه الزيارة، ويُوصى بالمحافظة على هذا المستوى ومواصلة التطوير.");
+  if(prev&&prev.percentage!=null){ const diff=Math.round((s.pct-prev.percentage)*10)/10;
+    lines.push("مقارنة بالزيارة السابقة ("+prev.percentage+"%)، "+(diff>0?"تحسّن الأداء بمقدار "+diff+" نقطة مئوية.":diff<0?"تراجع الأداء بمقدار "+Math.abs(diff)+" نقطة مئوية، ويحتاج إلى متابعة أسباب التراجع.":"استقر الأداء عند المستوى نفسه.")); }
+  const recs=collectRecs();
+  if(recs.length) lines.push("خطة المتابعة المتفق عليها: "+recs.map(r=>r.text+(r.due?" (حتى "+r.due+")":"")).join("؛ ")+".");
+  if(data.final_recommendation) lines.push("التوصية الختامية: "+data.final_recommendation+(data.next_visit_date?"، والزيارة القادمة المقترحة بتاريخ "+data.next_visit_date:"")+".");
+  return lines.join("\n");
+}
+function generateSmartNotes(manual){
+  const ta=$("f_10_0"); if(!ta) return;
+  const txt=smartNotesText();
+  if(!txt){ if(manual) toast("عبّئ بعض بنود التقييم أولًا ليُبنى التحليل على النتائج.",true); return; }
+  if(manual&&notesUserEdited&&ta.value.trim()&&ta.value!==lastSmartNotes
+     &&!confirm("لديك ملاحظات معدّلة يدويًا. استبدالها بالتحليل المولّد من النتائج الحالية؟")) return;
+  ta.value=txt; lastSmartNotes=txt; notesUserEdited=false; formDirty=true;
+  const h=$("smartNotesHint"); if(h) h.textContent="حُدّث التحليل من النتائج الحالية. يمكنك تعديله والإضافة عليه قبل الحفظ.";
+  if(manual) toast("وُلّد التحليل الذكي من النتائج ✓ يمكنك تعديله.");
+  saveDraft();
+}
+function maybeAutoSmartNotes(){
+  const ta=$("f_10_0"); if(!ta||readOnly) return;
+  if(!ta.value.trim()){ const txt=smartNotesText(); if(txt){ ta.value=txt; lastSmartNotes=txt; } return; }
+  if(!notesUserEdited&&ta.value===lastSmartNotes){ const txt=smartNotesText(); if(txt&&txt!==ta.value){ ta.value=txt; lastSmartNotes=txt; } }
+}
+/* إشعارات النظام وسجل المتابعة */
+const ACTION_NAMES={visit_create:"إنشاء",visit_update:"تعديل",visit_delete:"حذف",visit_approve:"اعتماد",
+  unlock_request:"طلب فتح",unlock_decide:"قرار فتح",email_visit:"إرسال إيميل للأخصائي",notification_email:"إشعار إيميل"};
+async function loadActivityData(){
+  try{ const {data}=await sb.from("activity_log").select("*").order("created_at",{ascending:false}).limit(500); activityAll=data||[]; }catch(_){ activityAll=[]; }
+  try{ const {data,error}=await sb.from("notifications").select("*").order("created_at",{ascending:false}).limit(100);
+    notificationsAll=error?[]:(data||[]); }catch(_){ notificationsAll=[]; }
+}
+function actorName(a){ const p=profilesAll.find(x=>x.id===a.user_id||x.id===a.actor_id);
+  return a.details?.actor_name||a.actor_name||p?.full_name||p?.email||""; }
+function visitHistory(visitId){
+  return activityAll.filter(a=>a.details?.visit_id===visitId&&ACTION_NAMES[a.action])
+    .sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+}
+function lastOpText(visitId){
+  const h=visitHistory(visitId)[0];
+  if(!h) return "—";
+  return ACTION_NAMES[h.action]+" — بواسطة "+(actorName(h)||"—")+" — "+fmtDateTime(h.created_at);
+}
+function renderVisitHistory(){
+  const box=$("visitHistoryBox"); if(!box) return;
+  if(!currentVisit){ box.classList.add("hidden"); box.innerHTML=""; return; }
+  const h=visitHistory(currentVisit.id);
+  box.classList.remove("hidden");
+  box.innerHTML="<b>🧾 سجل متابعة الزيارة</b>"+
+    (h.length?("<div>آخر عملية: "+esc(lastOpText(currentVisit.id))+"</div><ul style=\"margin:6px 0;padding-inline-start:18px\">"+
+      h.slice(0,8).map(a=>"<li>"+esc(ACTION_NAMES[a.action])+" — بواسطة "+esc(actorName(a)||"—")+" — "+fmtDateTime(a.created_at)+"</li>").join("")+"</ul>")
+     :"<div>لا توجد عمليات مسجلة بعد لهذه الزيارة.</div>");
+}
+function notificationText(n){
+  const d=n.details||{};
+  return "🔔 "+({visit_delete:"حُذفت زيارة",visit_update:"عُدّلت زيارة",visit_approve:"اعتُمدت زيارة"}[n.event_type]||n.event_type)
+    +" — "+(n.school_name||d.school||"")+" / "+(n.specialist_name||d.specialist||"")
+    +" — بواسطة "+(n.actor_name||"")+" — "+fmtDateTime(n.created_at);
+}
+async function createVisitNotification(eventType,snap){
+  try{
+    const recipients=new Set();
+    profilesAll.filter(p=>p.role==="admin"&&p.is_active).forEach(p=>recipients.add(p.id));
+    if(snap.owner_id) recipients.add(snap.owner_id);
+    recipients.delete(currentUser.id);
+    if(!recipients.size) return;
+    const rows=[...recipients].map(uid=>({user_id:uid,actor_id:currentUser.id,
+      actor_name:currentProfile?.full_name||currentUser.email,event_type:eventType,
+      visit_id:snap.visit_id||null,school_name:snap.school||"",specialist_name:snap.specialist||"",
+      details:{visit_date:snap.visit_date||"",visit_number:snap.visit_number||"",owner_id:snap.owner_id||null}}));
+    const {error}=await sb.from("notifications").insert(rows);
+    if(error) console.warn("notifications:",error.message);
+  }catch(e){ console.warn(e); }
+}
+function offerEmailNotification(kind,snap){
+  const emails=new Set(["nho2966@gmail.com"]);
+  const owner=profilesAll.find(p=>p.id===snap.owner_id);
+  if(owner?.email) emails.add(owner.email);
+  if(currentUser?.email) emails.delete(currentUser.email);
+  if(!emails.size) return;
+  if(!confirm("سُجّل إشعار "+kind+" الزيارة داخل النظام.\n\nهل تريد أيضًا إرسال إشعار بالإيميل إلى: "+[...emails].join("، ")+"؟\n(سيُفتح برنامج بريدك بنص جاهز)")) return;
+  const actor=currentProfile?.full_name||currentUser.email;
+  const subject="إشعار "+kind+" زيارة — "+(snap.school||"")+" — "+(snap.visit_date||"");
+  const body=["إشعار من نظام استمارة زيارة أخصائي الأنظمة المدرسية","",
+    "العملية: "+kind+" زيارة","القائم بالعملية: "+actor+" ("+currentUser.email+")",
+    "الوقت: "+new Date().toLocaleString("ar-OM"),
+    "المدرسة: "+(snap.school||""),"الأخصائي: "+(snap.specialist||""),
+    "رقم الزيارة: "+(snap.visit_number||""),"تاريخ الزيارة: "+(snap.visit_date||""),
+    "رابط الاستمارة: https://nho2966-dot.github.io/school-systems-supervisor-form/"].join("\n");
+  logActivity("notification_email",{visit_id:snap.visit_id,kind,to:[...emails]});
+  location.href="mailto:"+[...emails].map(encodeURIComponent).join(",")+"?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);
+}
+async function markNotificationsRead(){
+  try{ await sb.from("notifications").update({is_read:true}).eq("user_id",currentUser.id).eq("is_read",false);
+    notificationsAll.forEach(n=>n.is_read=true); renderDashboard(); }catch(_){}
+}
 /* ---- بيانات الدخول واستعادة كلمة المرور ---- */
 const APP_URL="https://nho2966-dot.github.io/school-systems-supervisor-form/";
 let credCtx=null, recoveryMode=/type=recovery/.test(location.hash);
