@@ -50,6 +50,10 @@ html[data-theme="light"]{color-scheme:light}
 .barRow{display:flex;align-items:center;gap:8px;margin:7px 0;font-size:.85rem}.barRow span{flex:0 0 38%}
 .barTrack{flex:1;background:var(--border);border-radius:6px;height:14px;overflow:hidden}
 .barFill{height:100%;background:linear-gradient(90deg,var(--blue),var(--accent));border-radius:6px}
+.reasonBox{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 14px 12px;border-top:1px dashed #e0a800;background:rgba(255,193,7,.08)}
+.reasonBox label{flex:1 1 220px;font-size:.85rem;font-weight:700;color:#8a6100}
+.reasonBox select,.reasonBox input{flex:1 1 220px;padding:8px 9px;border:1px solid #e0a800;border-radius:6px;background:var(--input);color:var(--text);font-size:.9rem;font-family:inherit}
+.reasonBadge{background:#fde8e8;color:#9b1c1c;border-color:#f5b5b5}
 .badge{display:inline-block;background:#fff3cd;color:#7a5c00;border:1px solid #ffe08a;border-radius:999px;padding:1px 9px;margin-inline-start:6px;font-size:.72rem;font-weight:700;vertical-align:middle}
 .chip{display:inline-block;background:var(--bg);border:1px solid var(--border);border-radius:999px;padding:2px 10px;margin:2px;font-size:.78rem}
 .filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
@@ -450,42 +454,31 @@ let PRIVATE_SECTIONS = [
 ["البيانات الأساسية للمدرسة",[["اسم المدرسة","text"],["رمز المدرسة","text"],["جنس الطلبة","text"],["ولاية المدرسة","text"],["تصنيف المدرسة","text"]]],
 ["بيانات مسؤول الأنظمة / منسق البوابة في المدرسة",[["اسم مسؤول الأنظمة / منسق البوابة","text"],["المسمى / الصفة في المدرسة","text"],["رقم التواصل","text"],["البريد الإلكتروني","text"]]],
 ["البنية الأساسية للتقنية في المدرسة",[
- ["توفر أجهزة حاسب كافية وصالحة للاستخدام في مختبرات الحاسب والفصول والإدارة","duty"],
+ ["أجهزة الحاسب ومختبراتها والشاشات التفاعلية وأجهزة العرض كافية وصالحة ومفعّلة في الفصول والإدارة","duty"],
  ["شبكة المدرسة الداخلية والإنترنت تعملان بكفاءة وتغطيان المرافق التعليمية والإدارية","duty"],
- ["مختبرات الحاسب مجهزة ومفعّلة وفق الجدول الدراسي مع سجل استخدام محدّث","duty"],
- ["الشاشات التفاعلية وأجهزة العرض (البروجكتر) متوفرة وتعمل في الفصول الدراسية","duty"],
  ["وجود آلية واضحة للصيانة والدعم الفني وتوثيق الأعطال ومتابعة إصلاحها في وقت مناسب","duty"],
  ["أمن المعلومات مطبّق: حسابات مستخدمين منفصلة وكلمات مرور قوية وصلاحيات محددة للبوابة والأنظمة","duty"],
  ["النسخ الاحتياطي لبيانات المدرسة يتم دوريًا ويُحفظ في مكان آمن مع إمكانية الاسترجاع","duty"]]],
 ["متابعة وتحديث بيانات الطلبة والموظفين في البوابة التعليمية",[
- ["قيد جميع طلبة المدرسة في البوابة التعليمية وتسجيلهم فيها","duty"],
- ["بيانات الطلبة الأساسية في البوابة التعليمية مكتملة ومحدّثة (الهوية، ولي الأمر، وسائل التواصل)","duty"],
- ["التحقق من بيانات الطلبة في البوابة التعليمية وصحتها ومطابقتها للمستندات الرسمية","duty"],
- ["ربط الطلبة بأولياء الأمور في البوابة التعليمية","duty"],
+ ["قيد جميع طلبة المدرسة في البوابة التعليمية وربطهم بأولياء الأمور","duty"],
+ ["بيانات الطلبة في البوابة مكتملة ومحدّثة ومتحقق من صحتها ومطابقتها للمستندات الرسمية","duty"],
  ["بيانات الموظفين (المعلمين والإداريين) في البوابة محدّثة ومطابقة للواقع الوظيفي","duty"],
  ["رصد غياب الطلبة والأعذار في البوابة يتم يوميًا وبانتظام وسجل الغياب مفعّل بصورة صحيحة","duty"],
  ["إدخال درجات الطلبة والتقارير الوصفية في البوابة وفق المواعيد المعتمدة واعتمادها","duty"],
  ["إجراءات القبول والتنقلات (المستجدون والمنقولون والمغادرون) منفذة في البوابة دون تأخير","duty"],
  ["متابعة نوافذ البوابة التعليمية المفتوحة وإغلاقها في مواعيدها دون ملاحظات معلقة","duty"]]],
-["الخطة والجدول المدرسي للتعليم الأساسي في البوابة والأنظمة الإلكترونية",[
- ["الخطة المدرسية المعتمدة موثقة في الأنظمة الإلكترونية ومتابعة تنفيذها عبرها دوريًا","duty",{"principal":true}],
- ["الجدول المدرسي للتعليم الأساسي مُدخل في البوابة التعليمية ومُصدَّر لها","duty"],
- ["الجدول المدرسي في البوابة مطابق للجدول الفعلي المنفذ في المدرسة","duty",{"principal":true}],
- ["أنصبة المعلمين وتوزيع الحصص مُدخلة في نظام الجدول المدرسي/البوابة ومطابقة للخطة الدراسية المعتمدة","duty"],
+["الجدول المدرسي للتعليم الأساسي في البوابة والأنظمة الإلكترونية",[
+ ["الجدول المدرسي للتعليم الأساسي مُدخل ومُصدَّر للبوابة ومطابق للواقع، وأنصبة المعلمين وتوزيع الحصص فيه مطابقة للخطة الدراسية المعتمدة","duty",{"principal":true}],
  ["حصص الاحتياط وجدول المناوبة اليومية مُدخلة ومفعّلة في الأنظمة","duty"]]],
 ["الإنماء المهني في التقنية والبوابة التعليمية",[
- ["وجود خطة إنماء مهني للمعلمين والإداريين في التقنية والبوابة التعليمية","duty",{"principal":true}],
- ["تنفيذ برامج الإنماء المهني في التقنية والبوابة وتوثيقها إلكترونيًا (الحضور والمواد التدريبية)","duty"],
- ["تدريب المعلمين والإداريين المستجدين على البوابة التعليمية والأنظمة قبل مباشرة مهامهم","duty"],
- ["متابعة أثر تدريب البوابة والأنظمة عبر مؤشرات الاستخدام الإلكتروني للمعلمين والإداريين","duty"]]],
+ ["وجود خطة إنماء مهني في التقنية والبوابة وتنفيذها وتوثيقها إلكترونيًا (الحضور والمواد التدريبية)","duty",{"principal":true}],
+ ["تدريب المستجدين على البوابة والأنظمة قبل مباشرة مهامهم ومتابعة أثر التدريب عبر مؤشرات الاستخدام الإلكتروني","duty"]]],
 ["مطابقة أعداد الطلبة في البوابة التعليمية للواقع الفعلي",[
  ["عدد الطلبة المسجلين في البوابة التعليمية","number"],
  ["عدد الطلبة الفعلي في المدرسة","number"],
  ["الفرق بين البوابة والواقع (يُحسب تلقائيًا)","number"],
- ["تطابق قوائم الطلبة المستخرجة من البوابة التعليمية مع الواقع الفعلي للطلبة في الصفوف","duty"],
- ["مطابقة أعداد الطلبة في البوابة مع الواقع حسب الشُّعب","duty"],
- ["تصحيح فروق أعداد الطلبة بين البوابة والواقع ومعالجة أسبابها (تنقلات/انسحاب/تسجيل)","duty"],
- ["اعتماد إحصائية أعداد الطلبة النهائية في البوابة التعليمية ومطابقتها مع سجلات المدرسة الرسمية","duty",{"principal":true}]]],
+ ["تطابق قوائم وأعداد الطلبة المستخرجة من البوابة التعليمية مع الواقع الفعلي حسب الصفوف والشُّعب","duty"],
+ ["تصحيح فروق أعداد الطلبة بين البوابة والواقع ومعالجة أسبابها واعتماد الإحصائية النهائية في البوابة","duty",{"principal":true}]]],
 ["إدارة البوابة والمراسلات الإلكترونية",[
  ["وجود مدير مدرسة مسجل في البوابة التعليمية","duty",{"principal":true}],
  ["التأكد من فاعلية نظام المراسلات والبريد الإلكتروني المدرسي","duty"]]],
@@ -515,7 +508,11 @@ const NOTE_TEMPLATES = {
 const PRINCIPAL_SECTIONS = new Set([4,8,9]); // الالتزام المهني والسلوكي، المشاركة المؤسسية، الجدول المدرسي
 const PRINCIPAL_ITEMS = new Set(["5_0","5_2","6_4","8_6"]);
 const PRINCIPAL_BADGE = '<span class="badge">👤 يُسأل عنه مدير المدرسة</span>';
-const APP_VERSION="2026.12.21-11";
+const REASON_CATS=["نقص أجهزة/بنية","ضعف شبكة/إنترنت","نقص تدريب","ضغط عمل/نقص كادر","بيانات غير محدثة من المدرسة","عطل/صيانة جارية","صلاحيات/حسابات","أخرى"];
+function needsReason(kind,val){ return (kind==="duty"&&(val==="جزئيًا"||val==="لا"))||(kind==="check"&&val==="لا"); }
+function reasonText(r){ if(!r) return ""; return [r.cat,r.text].filter(x=>String(x||"").trim()).join(" — "); }
+function itemReason(data,si,ii){ return data?.item_reasons?.[si+"_"+ii]||null; }
+const APP_VERSION="2026.12.21-12";
 const DEFAULT_SECTIONS=JSON.parse(JSON.stringify(SECTIONS));
 const DEFAULT_PRIVATE_SECTIONS=JSON.parse(JSON.stringify(PRIVATE_SECTIONS));
 let currentVisitType="specialist";
@@ -528,31 +525,10 @@ function schoolTypeOfVisit(v){ return schoolTypeOfData(v?.form_data); }
 function sectionsForType(t){ return t==="school"?(APP_CONFIG.sectionsPrivate||DEFAULT_PRIVATE_SECTIONS):(APP_CONFIG.sections||DEFAULT_SECTIONS); }
 /* دمج بنود الزيارة المدرسية في بنية محفوظة قديمة وحذف غير الإلكتروني منها، مرة واحدة لكل إصدار */
 function mergePrivateItemsV2(){
-  if(!APP_CONFIG.sectionsPrivate||(APP_CONFIG.privateItemsVersion||0)>=3) return;
-  const secs=APP_CONFIG.sectionsPrivate;
-  const REMOVE=new Set(["الالتزام بالسن القانوني لقبول الطلبة","توفر بطاقة الإقامة سارية المفعول للطلبة غير العمانيين","وجود سجل لمتابعة الطلبة في وسائل النقل المدرسية مفعّل ومحدّث","استكمال إجراءات تعيين الهيئة الإدارية","استكمال إجراءات تعيين الهيئة التدريسية"]);
-  const RENAME_ITEMS={
-   "وجود خطة مدرسية معتمدة للعام الدراسي ومتابعة تنفيذها وتقويمها دوريًا":"الخطة المدرسية المعتمدة موثقة في الأنظمة الإلكترونية ومتابعة تنفيذها عبرها دوريًا",
-   "توزيع الحصص وأنصبة المعلمين في الجدول متوازن ومطابق للخطة الدراسية المعتمدة":"أنصبة المعلمين وتوزيع الحصص مُدخلة في نظام الجدول المدرسي/البوابة ومطابقة للخطة الدراسية المعتمدة",
-   "تنفيذ برامج الإنماء المهني المخططة في مواعيدها وتوثيقها بالحضور والأثر":"تنفيذ برامج الإنماء المهني في التقنية والبوابة وتوثيقها إلكترونيًا (الحضور والمواد التدريبية)",
-   "متابعة أثر التدريب في ممارسات المعلمين والإداريين وتقويمه":"متابعة أثر تدريب البوابة والأنظمة عبر مؤشرات الاستخدام الإلكتروني للمعلمين والإداريين",
-   "اعتماد إحصائية أعداد الطلبة النهائية ومطابقتها مع سجلات المدرسة الرسمية":"اعتماد إحصائية أعداد الطلبة النهائية في البوابة التعليمية ومطابقتها مع سجلات المدرسة الرسمية"};
-  const RENAME_SECTIONS={"الخطة المدرسية والجدول المدرسي للتعليم الأساسي":"الخطة والجدول المدرسي للتعليم الأساسي في البوابة والأنظمة الإلكترونية",
-   "الإنماء المهني":"الإنماء المهني في التقنية والبوابة التعليمية",
-   "قيد الهيئات والإدارة والمراسلات":"إدارة البوابة والمراسلات الإلكترونية"};
-  secs.forEach(sec=>{ if(RENAME_SECTIONS[sec[0]]) sec[0]=RENAME_SECTIONS[sec[0]];
-    sec[1]=sec[1].filter(it=>!REMOVE.has(it[0]));
-    sec[1].forEach(it=>{ if(RENAME_ITEMS[it[0]]) it[0]=RENAME_ITEMS[it[0]]; }); });
-  for(let i=secs.length-1;i>=0;i--) if(!secs[i][1].length) secs.splice(i,1);
-  const NEW_ITEMS=new Set(["قيد جميع طلبة المدرسة في البوابة التعليمية وتسجيلهم فيها","التحقق من بيانات الطلبة في البوابة التعليمية وصحتها ومطابقتها للمستندات الرسمية","ربط الطلبة بأولياء الأمور في البوابة التعليمية","وجود مدير مدرسة مسجل في البوابة التعليمية","التأكد من فاعلية نظام المراسلات والبريد الإلكتروني المدرسي"]);
-  const has=t=>secs.some(sec=>sec[1].some(it=>it[0]===t));
-  DEFAULT_PRIVATE_SECTIONS.forEach(dsec=>{
-    let sec=secs.find(x=>x[0]===dsec[0]);
-    if(!sec){ sec=[dsec[0],[]]; const ni=secs.findIndex(x=>x[0]==="الملاحظات");
-      if(ni>=0) secs.splice(ni,0,sec); else secs.push(sec); }
-    dsec[1].forEach(it=>{ if(NEW_ITEMS.has(it[0])&&!has(it[0])) sec[1].push(JSON.parse(JSON.stringify(it))); });
-  });
-  APP_CONFIG.privateItemsVersion=3;
+  if(!APP_CONFIG.sectionsPrivate||(APP_CONFIG.privateItemsVersion||0)>=4) return;
+  /* تنقيح أعمق: بنية مركزة على تطبيق الأنظمة الإلكترونية (دمج المتقارب وحذف غير المباشر) */
+  APP_CONFIG.sectionsPrivate=JSON.parse(JSON.stringify(DEFAULT_PRIVATE_SECTIONS));
+  APP_CONFIG.privateItemsVersion=4;
 }
 function visitSections(v){ return v?.form_data?._sections||sectionsForType(visitTypeOf(v)); }
 function notesFieldId(sections){ sections=sections||SECTIONS; for(let si=sections.length-1;si>=0;si--){ const ii=sections[si][1].findIndex(it=>it[0]==="ملاحظات المشرف"); if(ii>=0) return "f_"+si+"_"+ii; } return "f_10_0"; }
@@ -665,7 +641,11 @@ function fieldHtml(si, ii, label, type){
   }
   if(type==="text"||type==="number"||type==="date") return wrap(`<input id="${id}" type="${type}">`);
   const scored = (type==="duty"||type==="check");
-  return wrap(`<select id="${id}"${scored?` class="scored" data-kind="${type}"`:""}>${optionsHtml(OPTS[type]||[""])}</select>`);
+  if(!scored) return wrap(`<select id="${id}">${optionsHtml(OPTS[type]||[""])}</select>`);
+  return `<div class="row" id="row_${key}"><label for="${id}">${esc(label)}${badge}<span class="badge reasonBadge hidden" id="reasonBadge_${key}">⚠️ يحتاج سببًا</span></label><select id="${id}" class="scored" data-kind="${type}">${optionsHtml(OPTS[type]||[""])}</select></div>`
+   +`<div class="reasonBox hidden" id="reason_${key}"><label for="reasonCat_${key}">سبب عدم التفعيل الكامل <span aria-hidden="true">*</span></label>`
+   +`<select id="reasonCat_${key}" aria-label="تصنيف سبب عدم التفعيل الكامل">${optionsHtml(["",...REASON_CATS],"— اختر السبب —")}</select>`
+   +`<input id="reasonText_${key}" placeholder="وضّح السبب (إلزامي عند الحفظ)" aria-label="توضيح سبب عدم التفعيل الكامل"></div>`;
 }
 function buildForm(){
   const t=currentVisitType==="school"?"استمارة زيارة مدرسية — مدرسة خاصة":"استمارة زيارة أخصائي الأنظمة المدرسية";
@@ -746,13 +726,28 @@ function recalc(){
   // حقول "أخرى"
   [["f_9_2"]].forEach(([id])=>{ const o=$(id+"_other"); if(o) o.classList.toggle("hidden", $(id)?.value!=="أخرى"); });
   const qo=$("qualOther"); if(qo) qo.classList.toggle("hidden", !($("qualSel")?.value==="أخرى"||$("specSel")?.value==="أخرى"));
+  // ملاحظة سبب عدم التفعيل الكامل لكل بند جزئي/لا
+  document.querySelectorAll("select.scored").forEach(sel=>{
+    const key=sel.id.replace("f_",""), box=$("reason_"+key), badgeEl=$("reasonBadge_"+key);
+    if(!box) return;
+    const need=needsReason(sel.dataset.kind,sel.value);
+    box.classList.toggle("hidden",!need);
+    const filled=!!($("reasonCat_"+key)?.value||"").trim()&&!!($("reasonText_"+key)?.value||"").trim();
+    if(badgeEl) badgeEl.classList.toggle("hidden",!(need&&!filled));
+    box.style.borderTopColor=need&&!filled?"#d9534f":"";
+  });
   // نسب الأقسام والتنبيه الذكي
   const weak=[];
   document.querySelectorAll("details[data-sec]").forEach(det=>{
     let t=0,c=0;
     det.querySelectorAll("select.scored").forEach(sel=>{ const p=pts(sel.dataset.kind,sel.value); if(p!==null){t+=p;c++;} });
     const summary=det.querySelector("summary"), base=summary.dataset.base;
-    summary.textContent = ((base&&c>0) ? base+" — "+Math.round(t/(c*2)*100)+"%" : base) + (currentVisitType!=="school"&&PRINCIPAL_SECTIONS.has(Number(det.dataset.sec)) ? " 👤 يُسأل عنه مدير المدرسة" : "");
+    let missingReasons=0;
+    det.querySelectorAll("select.scored").forEach(sel=>{ if(!needsReason(sel.dataset.kind,sel.value)) return;
+      const k=sel.id.replace("f_","");
+      if(!($("reasonCat_"+k)?.value||"").trim()||!($("reasonText_"+k)?.value||"").trim()) missingReasons++; });
+    summary.textContent = ((base&&c>0) ? base+" — "+Math.round(t/(c*2)*100)+"%" : base) + (currentVisitType!=="school"&&PRINCIPAL_SECTIONS.has(Number(det.dataset.sec)) ? " 👤 يُسأل عنه مدير المدرسة" : "")
+      + (missingReasons? " ⚠️ "+missingReasons+" بند يحتاج سببًا":"");
     if(c>=2 && t/(c*2)<0.6) weak.push(base+" ("+Math.round(t/(c*2)*100)+"%)");
   });
   const alertBox=$("smartAlerts");
@@ -902,6 +897,14 @@ async function deleteVisit(id){
   const {error}=await sb.from("visits").delete().eq("id",id);
   if(error){ alert("تعذّر الحذف: "+error.message); return; }
   await loadVisits();
+}
+function missingReasons(data){
+  const out=[];
+  SECTIONS.forEach((sec,si)=>sec[1].forEach((it,ii)=>{ if(it[2]?.disabled) return;
+    if(!needsReason(it[1],data["f_"+si+"_"+ii])) return;
+    const r=itemReason(data,si,ii);
+    if(!String(r?.cat||"").trim()||!String(r?.text||"").trim()) out.push({key:si+"_"+ii,label:it[0]}); }));
+  return out;
 }
 async function saveVisit(){
   if(readOnly) return;
@@ -1204,7 +1207,11 @@ function addRec(){ const list=collectRecs(); list.push({}); renderRecs(list); fo
 function removeRec(i){ const list=collectRecs(); list.splice(i,1); renderRecs(list); formDirty=true; }
 function collectForm(){
   const data={};
-  document.querySelectorAll("#formFields input,#formFields select,#formFields textarea").forEach(el=>{ if(el.id&&!el.id.startsWith("rec_")&&el.type!=="file") data[el.id]=el.value; });
+  document.querySelectorAll("#formFields input,#formFields select,#formFields textarea").forEach(el=>{ if(el.id&&!el.id.startsWith("rec_")&&!el.id.startsWith("reasonCat_")&&!el.id.startsWith("reasonText_")&&el.type!=="file") data[el.id]=el.value; });
+  data.item_reasons={};
+  document.querySelectorAll("select.scored").forEach(sel=>{ if(!needsReason(sel.dataset.kind,sel.value)) return;
+    const k=sel.id.replace("f_","");
+    data.item_reasons[k]={cat:$("reasonCat_"+k)?.value||"",text:($("reasonText_"+k)?.value||"").trim()}; });
   const q=$("qualSel")?.value||"",sp=$("specSel")?.value||"";
   data.f_2_2=[q,sp].filter(Boolean).join(" - ");
   if($("qualOther")?.value) data.f_2_2+=(data.f_2_2?" - ":"")+$("qualOther").value;
@@ -1226,6 +1233,8 @@ function applyForm(data){
   document.querySelectorAll("#formFields input,#formFields select,#formFields textarea").forEach(el=>{
     if(el.id&&data[el.id]!==undefined&&el.type!=="file") el.value=data[el.id]; });
   if($("specialistEmail")) $("specialistEmail").value=data.specialist_email||"";
+  Object.entries(data.item_reasons||{}).forEach(([k,r])=>{ if($("reasonCat_"+k)) $("reasonCat_"+k).value=r?.cat||"";
+    if($("reasonText_"+k)) $("reasonText_"+k).value=r?.text||""; });
   document.querySelectorAll("[data-evidence]").forEach(el=>el.value=(data.evidence||{})[el.dataset.evidence]||"");
   if($("finalRecommendation")) $("finalRecommendation").value=data.final_recommendation||"";
   if($("nextVisitDate")) $("nextVisitDate").value=data.next_visit_date||"";
@@ -1369,7 +1378,8 @@ function visitSummaryText(v){
   const strengths=[],weaknesses=[];
   vsecs.forEach((sec,si)=>sec[1].forEach((it,ii)=>{ const val=d["f_"+si+"_"+ii];
     if(it[1]==="duty"&&val==="نعم") strengths.push(it[0]);
-    if((it[1]==="duty"&&(val==="لا"||val==="جزئيًا"))||(it[1]==="check"&&val==="لا")) weaknesses.push(it[0]+" ("+val+")"); }));
+    if((it[1]==="duty"&&(val==="لا"||val==="جزئيًا"))||(it[1]==="check"&&val==="لا")){ const r=reasonText(itemReason(d,si,ii));
+      weaknesses.push(it[0]+" ("+val+")"+(r?" — السبب: "+r:"")); } }));
   const lines=[priv?"استمارة زيارة مدرسية — مدرسة خاصة":"استمارة زيارة أخصائي الأنظمة المدرسية",
    `المدرسة: ${v.school_name||d.f_1_0||""} (${schoolTypeOfVisit(v)}) — ${visitTypeLabel(visitTypeOf(v))}`,
    priv?`مسؤول الأنظمة / منسق البوابة: ${v.specialist_name||d.f_2_0||""}`:`الأخصائي: ${v.specialist_name||d.f_2_0||""}`,
@@ -1413,7 +1423,10 @@ function visitReportHtml(v){
   vsecs.forEach((sec,si)=>{
     const rows=sec[1].map((it,ii)=>{ const val=d["f_"+si+"_"+ii];
       if(val===undefined||val===null||String(val).trim()==="") return "";
-      return '<tr style="page-break-inside:avoid;break-inside:avoid"><td style="border:1px solid #ccc;padding:5px 8px;width:72%">'+esc(it[0])+'</td><td style="border:1px solid #ccc;padding:5px 8px;font-weight:700;text-align:center">'+esc(val)+'</td></tr>'; }).filter(Boolean).join("");
+      const r=reasonText(itemReason(d,si,ii));
+      return '<tr style="page-break-inside:avoid;break-inside:avoid"><td style="border:1px solid #ccc;padding:5px 8px;width:72%">'+esc(it[0])
+        +(r?'<div style="font-size:12px;color:#8a6100;margin-top:3px"><b>سبب عدم التفعيل الكامل:</b> '+esc(r)+'</div>':"")
+        +'</td><td style="border:1px solid #ccc;padding:5px 8px;font-weight:700;text-align:center">'+esc(val)+'</td></tr>'; }).filter(Boolean).join("");
     const ev=d.evidence?.[si];
     if(!rows&&!ev) return;
     h+='<h3 style="background:#0b3d5c;color:#fff;padding:6px 10px;border-radius:6px;margin:14px 0 6px;font-size:15px;page-break-after:avoid;break-after:avoid">'+esc(sec[0])+(secs[si]!==null&&sec[1].some(it=>it[1]==='duty'||it[1]==='check')?' — '+secs[si]+'%':"")+'</h3>';
@@ -1699,6 +1712,12 @@ async function saveVisit(){
   const data=collectForm(),s=score();
   data._sections=JSON.parse(JSON.stringify(SECTIONS));
   if(currentVisit?!hasPerm("editOwn"):!hasPerm("createVisit")){ toast("ليست لديك صلاحية "+(currentVisit?"تعديل الزيارات":"إنشاء زيارة")+".",true); return; }
+  const missR=missingReasons(data);
+  if(missR.length){ toast("اكتب سبب عدم التفعيل الكامل للبند: "+missR[0].label+(missR.length>1?" (و"+(missR.length-1)+" بند آخر)":""),true);
+    const box=$("reason_"+missR[0].key); box?.closest("details")?.setAttribute("open","");
+    box?.scrollIntoView({behavior:"smooth",block:"center"});
+    setTimeout(()=>($("reasonCat_"+missR[0].key)?.value?$("reasonText_"+missR[0].key):$("reasonCat_"+missR[0].key))?.focus(),350);
+    return; }
   const missing=requiredMissing(data);
   if(missing.length){ toast("حقول إلزامية ناقصة: "+missing.join("، "),true); return; }
   if(!data.f_1_0?.trim()){ toast("أدخل اسم المدرسة قبل الحفظ.",true); return; }
@@ -1732,6 +1751,8 @@ function exportRows(){ return visibleVisits().map(v=>{ const d=v.form_data||{};
    "الحالة":({draft:"مسودة",submitted:"مقدّمة",approved:"معتمدة"}[visitStatus(v)]||""),
    "التوصية الختامية":d.final_recommendation||"","الزيارة القادمة":d.next_visit_date||"",
    "التوصيات":(d.recommendations||[]).map(r=>r.text+" ("+r.status+")").join("؛ "),
+   "أسباب عدم التفعيل الكامل":visitSections(v).flatMap((sec,si)=>sec[1].map((it,ii)=>{ const r=reasonText(itemReason(d,si,ii));
+     return r?it[0]+" ("+(d["f_"+si+"_"+ii]||"")+"): "+r:""; })).filter(Boolean).join("؛ "),
    "الأدلة والشواهد":Object.values(d.evidence||{}).join("؛ "),
    "ملاحظات المشرف":d[notesFieldId(visitSections(v))]||"","تاريخ الحفظ":v.created_at}; }); }
 function exportExcel(){ const rows=exportRows(); if(!rows.length){ toast("لا توجد زيارات للتصدير.",true); return; }
@@ -1949,7 +1970,20 @@ $("copyTemplateBtn").onclick=()=>{ if(currentVisit) copyAsTemplate(currentVisit)
 $("approveBtn").onclick=()=>approveVisit(currentVisit);
 $("unapproveBtn").onclick=()=>unapproveVisit(currentVisit);
 $("unlockReqBtn").onclick=()=>requestUnlock(currentVisit);
-document.addEventListener("change",e=>{ if(e.target.id==="f_1_4"){ switchVisitType(typeOfSchoolType(e.target.value),true); formDirty=true; saveDraft(); }
+document.addEventListener("focusin",e=>{ if(e.target.classList?.contains("scored")) e.target.dataset.prev=e.target.value; });
+document.addEventListener("change",e=>{
+  if(e.target.classList?.contains("scored")){
+    const k=e.target.id.replace("f_","");
+    if(!needsReason(e.target.dataset.kind,e.target.value)){
+      const cat=$("reasonCat_"+k),txt=$("reasonText_"+k);
+      if((cat?.value||txt?.value?.trim())&&!confirm("سيُمسح سبب عدم التفعيل الكامل المكتوب لهذا البند. متابعة؟")){
+        e.target.value=e.target.dataset.prev||""; recalc(); return;
+      }
+      if(cat) cat.value=""; if(txt) txt.value="";
+    }
+    e.target.dataset.prev=e.target.value;
+  }
+  if(e.target.id==="f_1_4"){ switchVisitType(typeOfSchoolType(e.target.value),true); formDirty=true; saveDraft(); }
   if(e.target.id==="attachInput"){
   const files=[...e.target.files];
   for(const f of files){ if(f.size>10*1024*1024){ toast("الملف "+f.name+" أكبر من 10MB.",true); continue; } pendingFiles.push(f); }
@@ -2010,7 +2044,8 @@ function smartNotesText(){
   const strengths=[],weaknesses=[];
   SECTIONS.forEach((sec,si)=>sec[1].forEach((it,ii)=>{ const val=data["f_"+si+"_"+ii];
     if(it[1]==="duty"&&val==="نعم") strengths.push(it[0]);
-    if((it[1]==="duty"&&(val==="لا"||val==="جزئيًا"))||(it[1]==="check"&&val==="لا")) weaknesses.push(it[0]+" ("+val+")"); }));
+    if((it[1]==="duty"&&(val==="لا"||val==="جزئيًا"))||(it[1]==="check"&&val==="لا")){ const r=reasonText(itemReason(data,si,ii));
+      weaknesses.push(it[0]+" ("+val+")"+(r?" — السبب: "+r:"")); } }));
   const secList=SECTIONS.map((sec,i)=>({name:sec[0],pct:secs[i]})).filter(x=>x.pct!==null);
   const best=[...secList].sort((a,b)=>b.pct-a.pct)[0], worst=[...secList].sort((a,b)=>a.pct-b.pct)[0];
   const prev=prevVisit();
@@ -2023,6 +2058,8 @@ function smartNotesText(){
   else lines.push("لم تُرصد بنود ضعيفة في هذه الزيارة، ويُوصى بالمحافظة على هذا المستوى ومواصلة التطوير.");
   if(prev&&prev.percentage!=null){ const diff=Math.round((s.pct-prev.percentage)*10)/10;
     lines.push("مقارنة بالزيارة السابقة ("+prev.percentage+"%)، "+(diff>0?"تحسّن الأداء بمقدار "+diff+" نقطة مئوية.":diff<0?"تراجع الأداء بمقدار "+Math.abs(diff)+" نقطة مئوية، ويحتاج إلى متابعة أسباب التراجع.":"استقر الأداء عند المستوى نفسه.")); }
+  const reasoned=weaknesses.filter(w=>w.includes("السبب:"));
+  if(reasoned.length) lines.push("خطة متابعة مقترحة: معالجة أسباب عدم التفعيل الكامل المذكورة أعلاه ("+reasoned.slice(0,3).join("؛ ")+") والتحقق من إغلاقها في الزيارة القادمة.");
   const recs=collectRecs();
   if(recs.length) lines.push("خطة المتابعة المتفق عليها: "+recs.map(r=>r.text+(r.due?" (حتى "+r.due+")":"")).join("؛ ")+".");
   if(data.final_recommendation) lines.push("التوصية الختامية: "+data.final_recommendation+(data.next_visit_date?"، والزيارة القادمة المقترحة بتاريخ "+data.next_visit_date:"")+".");
