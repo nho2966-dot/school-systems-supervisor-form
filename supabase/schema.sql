@@ -739,3 +739,118 @@ create policy form_config_history_admin on public.form_config_history for all
 drop policy if exists activity_select on public.activity_log;
 create policy activity_select on public.activity_log for select using (
   public.is_admin() or public.has_perm('activityLog') or user_id = auth.uid());
+
+-- ========== 12) حماية الأدمن الرئيسي (مدمج في step13) ==========
+-- 6) حماية الأدمن الرئيسي nho2966@gmail.com
+alter table public.profiles add column if not exists is_main_admin boolean not null default false;
+update public.profiles set is_main_admin = true, role = 'admin', is_active = true
+where lower(email) = 'nho2966@gmail.com';
+
+-- لا حذف لصف الأدمن الرئيسي ولا لحساب النفس
+drop policy if exists profiles_admin_write on public.profiles;
+drop policy if exists profiles_admin_insert on public.profiles;
+create policy profiles_admin_insert on public.profiles for insert
+  with check (public.has_perm('manageUsers') and not coalesce(is_main_admin,false));
+drop policy if exists profiles_admin_update on public.profiles;
+create policy profiles_admin_update on public.profiles for update
+  using (public.has_perm('manageUsers') or id = auth.uid())
+  with check (public.has_perm('manageUsers') or id = auth.uid());
+drop policy if exists profiles_admin_delete on public.profiles;
+create policy profiles_admin_delete on public.profiles for delete
+  using (public.has_perm('manageUsers') and not coalesce(is_main_admin,false) and id <> auth.uid());
+drop policy if exists profiles_self_update on public.profiles;
+
+-- الحارس: صف الأدمن الرئيسي لا يعدّله إلا هو نفسه، ولا أحد يمنح نفسه العلم
+create or replace function public.guard_profile_update() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if old.is_main_admin and auth.uid() is not null and auth.uid() <> old.id then
+    new.email := old.email;
+    new.full_name := old.full_name;
+    new.role := old.role;
+    new.is_active := old.is_active;
+    new.phone := old.phone;
+    new.team_lead_id := old.team_lead_id;
+    new.monthly_target := old.monthly_target;
+    new.permissions := old.permissions;
+    new.must_change_password := old.must_change_password;
+    new.is_main_admin := old.is_main_admin;
+    return new;
+  end if;
+  if auth.uid() is not null and auth.uid() <> old.id then
+    new.is_main_admin := old.is_main_admin;
+  end if;
+  if auth.uid() is not null and not public.has_perm('manageUsers') then
+    if auth.uid() <> old.id then
+      raise exception 'لا يمكنك تعديل ملف مستخدم آخر';
+    end if;
+    new.id := old.id;
+    new.email := old.email;
+    new.full_name := old.full_name;
+    new.role := old.role;
+    new.is_active := old.is_active;
+    new.created_at := old.created_at;
+    new.phone := old.phone;
+    new.team_lead_id := old.team_lead_id;
+    new.monthly_target := old.monthly_target;
+    new.permissions := old.permissions;
+    new.is_main_admin := old.is_main_admin;
+    if new.must_change_password and not old.must_change_password then
+      new.must_change_password := old.must_change_password;
+    end if;
+  end if;
+  return new;
+end; $$;
+drop trigger if exists profiles_guard_update on public.profiles;
+create trigger profiles_guard_update before update on public.profiles
+  for each row execute function public.guard_profile_update();
+
+-- زيارات الأدمن الرئيسي لا تُنقل لغيره إلا بفعله هو
+create or replace function public.guard_visit_update() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.supervisor_id is distinct from old.supervisor_id then
+    if exists (select 1 from public.profiles p where p.id = old.supervisor_id and p.is_main_admin)
+       and auth.uid() is distinct from old.supervisor_id then
+      new.supervisor_id := old.supervisor_id;
+    elsif not (public.is_admin() or public.has_perm('manageUsers')) then
+      new.supervisor_id := old.supervisor_id;
+    end if;
+  end if;
+  new.created_at := old.created_at;
+  new.updated_at := now();
+  if auth.uid() is not null and not public.is_admin() then
+    if not public.has_perm('approve') and not public.has_perm('unapprove') then
+      new.status := old.status;
+      new.approved_by := old.approved_by;
+      new.approved_at := old.approved_at;
+      new.admin_comment := old.admin_comment;
+      new.unlock_until := old.unlock_until;
+    end if;
+    if old.deleted_at is not null and not public.has_perm('trash') then
+      new.deleted_at := old.deleted_at;
+      new.deleted_by := old.deleted_by;
+    elsif new.deleted_at is not null and old.deleted_at is null
+          and auth.uid() = old.supervisor_id and not public.has_perm('deleteOwn')
+          and not public.has_perm('deleteAny') then
+      new.deleted_at := null;
+      new.deleted_by := null;
+    elsif new.deleted_at is not null and old.deleted_at is null then
+      new.deleted_by := auth.uid();
+    end if;
+  end if;
+  if auth.uid() is not null and auth.uid() <> old.supervisor_id
+     and not public.has_perm('manageUsers') then
+    new.form_data := old.form_data;
+    new.school_name := old.school_name;
+    new.specialist_name := old.specialist_name;
+    new.visit_date := old.visit_date;
+    new.total_score := old.total_score;
+    new.percentage := old.percentage;
+    new.rating := old.rating;
+  end if;
+  return new;
+end; $$;
+drop trigger if exists visits_guard_update on public.visits;
+create trigger visits_guard_update before update on public.visits
+  for each row execute function public.guard_visit_update();

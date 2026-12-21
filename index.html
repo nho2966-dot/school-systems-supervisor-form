@@ -146,11 +146,11 @@ canvas.sig{width:100%;max-width:420px;height:130px;border:1px dashed var(--borde
 </div>
 <div class="filters no-print">
 <select id="filterSupervisor" class="hidden"></select>
-<select id="filterSchool"></select><select id="filterWilayat"></select><select id="filterYear"></select>
+<select id="filterWilayat"></select><select id="filterSchool"></select><span id="schoolWilayatInfo" class="muted"></span><select id="filterSpecialist"></select><select id="filterYear"></select>
 <select id="filterRating"><option value="">كل التقييمات</option><option>ممتاز</option><option>جيد جدًا</option><option>جيد</option><option>مقبول</option><option>ضعيف</option></select>
 <select id="filterLock"><option value="">كل الحالات</option><option value="open">قابلة للتعديل</option><option value="locked">مقفلة</option><option value="approved">معتمدة</option><option value="pending">بانتظار الاعتماد</option></select>
 <label class="muted">من <input type="date" id="filterFrom"></label><label class="muted">إلى <input type="date" id="filterTo"></label>
-<select id="sortBy"><option value="new">الأحدث حفظًا</option><option value="dateAsc">تاريخ الزيارة ↑</option><option value="pctDesc">النسبة الأعلى</option><option value="pctAsc">النسبة الأدنى</option><option value="school">اسم المدرسة</option></select>
+<button type="button" id="clearFiltersBtn" class="ghost">🧹 مسح الفلاتر</button><select id="sortBy"><option value="new">الأحدث حفظًا</option><option value="dateAsc">تاريخ الزيارة ↑</option><option value="pctDesc">النسبة الأعلى</option><option value="pctAsc">النسبة الأدنى</option><option value="school">اسم المدرسة</option></select>
 </div>
 <div class="card">
 <p id="registryStatus" class="muted">جارٍ التحميل...</p>
@@ -1235,17 +1235,44 @@ async function loadVisits(){
   await loadActivityData();
   populateFilters(); renderVisits(); renderDashboard();
 }
+function visitWilayat(v){
+  if(v.form_data?.f_1_3) return v.form_data.f_1_3;
+  const sch=referenceRecords.find(r=>r.kind==="school"&&(r.data.school_name===v.school_name||r.external_key===v.form_data?.f_1_1));
+  if(sch?.data.wilayat) return sch.data.wilayat;
+  const spec=referenceRecords.find(r=>r.kind==="specialist"&&r.data.specialist_name===v.specialist_name);
+  return spec?.data.wilayat||"";
+}
+function schoolWilayat(name){
+  const sch=referenceRecords.find(r=>r.kind==="school"&&r.data.school_name===name);
+  if(sch?.data.wilayat) return sch.data.wilayat;
+  const v=visits.find(x=>x.school_name===name&&x.form_data?.f_1_3);
+  return v?.form_data?.f_1_3||"";
+}
+const FILTER_IDS=["filterSupervisor","filterWilayat","filterSchool","filterSpecialist","filterYear","filterRating","filterLock","filterFrom","filterTo","sortBy"];
+function saveFilters(){ const o={}; FILTER_IDS.forEach(id=>o[id]=$(id)?.value||"");
+  o.searchBox=$("searchBox")?.value||""; localStorage.setItem("visitFilters",JSON.stringify(o)); }
+function restoreFilters(){ try{ const o=JSON.parse(localStorage.getItem("visitFilters")||"{}");
+  FILTER_IDS.forEach(id=>{ if(o[id]!==undefined&&$(id)) $(id).value=o[id]; });
+  if(o.searchBox) $("searchBox").value=o.searchBox; }catch(_){} }
+let filtersRestored=false;
 function populateFilters(){
   const fill=(id,vals,all)=>{ const el=$(id),cur=el.value;
     el.innerHTML=`<option value="">${all}</option>`+[...new Set(vals.filter(Boolean))].sort().map(v=>`<option>${esc(v)}</option>`).join("");
-    el.value=cur; };
-  fill("filterSchool",visits.map(v=>v.school_name),"كل المدارس");
+    el.value=[...el.options].some(o=>o.value===cur)?cur:""; };
   fill("filterWilayat",WILAYATS,"كل ولايات جنوب الباطنة");
+  const w=$("filterWilayat").value;
+  const schoolNames=[...visits.filter(v=>!w||visitWilayat(v)===w).map(v=>v.school_name),
+    ...referenceRecords.filter(r=>r.kind==="school"&&(!w||r.data.wilayat===w)).map(r=>r.data.school_name)];
+  fill("filterSchool",schoolNames,w?"مدارس "+w:"كل المدارس");
+  fill("filterSpecialist",visits.map(v=>v.specialist_name),"كل الأخصائيين");
   fill("filterYear",visits.map(v=>v.form_data?.f_0_0),"كل الأعوام");
+  const sc=$("filterSchool").value;
+  $("schoolWilayatInfo").textContent=sc?("ولاية المدرسة: "+(schoolWilayat(sc)||"غير محددة")):"";
   const sup=$("filterSupervisor"),cur=sup.value;
   sup.innerHTML=`<option value="">كل المشرفين</option>`+profilesAll.map(p=>`<option value="${p.id}">${esc(p.full_name||p.email)}</option>`).join("");
   sup.value=cur;
-  sup.classList.toggle("hidden",!(isAdminUser()||currentProfile?.role==="senior"));
+  sup.classList.toggle("hidden",!(isAdminUser()||currentProfile?.role==="senior"||hasPerm("viewAll")||hasPerm("viewTeam")));
+  if(!filtersRestored){ filtersRestored=true; restoreFilters(); populateFilters(); }
 }
 function visibleVisits(){
   const q=$("searchBox").value.trim();
@@ -1253,7 +1280,8 @@ function visibleVisits(){
     if(q&&![v.school_name,v.specialist_name,v.rating,v.form_data?.f_0_3].join(" ").includes(q)) return false;
     if($("filterSupervisor").value&&v.supervisor_id!==$("filterSupervisor").value) return false;
     if($("filterSchool").value&&v.school_name!==$("filterSchool").value) return false;
-    if($("filterWilayat").value&&v.form_data?.f_1_3!==$("filterWilayat").value) return false;
+    if($("filterWilayat").value&&visitWilayat(v)!==$("filterWilayat").value) return false;
+    if($("filterSpecialist").value&&v.specialist_name!==$("filterSpecialist").value) return false;
     if($("filterYear").value&&v.form_data?.f_0_0!==$("filterYear").value) return false;
     if($("filterRating").value&&v.rating!==$("filterRating").value) return false;
     if($("filterFrom").value&&(!v.visit_date||v.visit_date<$("filterFrom").value)) return false;
@@ -1427,7 +1455,7 @@ function notifications(){
 }
 function renderDashboard(forReport){
   const box=$(forReport?"reportContent":"dashboardContent"); if(!box) return;
-  const list=visits,pcts=list.map(v=>v.percentage).filter(x=>x!=null);
+  const list=visibleVisits(),pcts=list.map(v=>v.percentage).filter(x=>x!=null);
   const avg=pcts.length?Math.round(pcts.reduce((a,b)=>a+b,0)/pcts.length*10)/10:0;
   const now=new Date(),monthList=list.filter(v=>{ const d=new Date(v.visit_date||v.created_at);
     return d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth(); });
@@ -1442,7 +1470,7 @@ function renderDashboard(forReport){
   const notes=[...sysNotes,...notifications()];
   box.innerHTML=`
    <div class="statGrid">
-    <div class="stat"><b>${list.length}</b><span>إجمالي الزيارات الظاهرة لك</span></div>
+    <div class="stat"><b>${list.length}</b><span>إجمالي الزيارات (حسب الفلاتر الحالية)</span></div>
     <div class="stat"><b>${avg}%</b><span>متوسط النسبة</span></div>
     <div class="stat"><b>${monthList.length}</b><span>زيارات هذا الشهر</span></div>
     <div class="stat"><b>${list.filter(v=>visitStatus(v)==="approved").length}</b><span>زيارات معتمدة</span></div>
@@ -1488,7 +1516,7 @@ async function loadSupervisors(){
   await loadUnlockRequests();
 }
 async function saveSupervisorRow(id){
-  const pr=supervisors.find(x=>x.id===id); if(!pr) return;
+  const pr=supervisors.find(x=>x.id===id); if(!pr||mainAdminGuard(pr,"تعديل دوره أو بياناته")) return;
   if(id===currentUser.id&&$("role_"+id).value!=="admin"){ toast("لا يمكنك تخفيض دورك بنفسك.",true); return; }
   const patch={role:$("role_"+id).value,team_lead_id:$("lead_"+id).value||null,
     monthly_target:$("target_"+id).value?parseInt($("target_"+id).value,10):null,
@@ -1506,7 +1534,7 @@ async function saveSupervisorRow(id){
   toast("حُفظت بيانات "+pr.email+" ✓"); logActivity("supervisor_update",{email:pr.email,role:patch.role});
   await loadSupervisors();
 }
-async function toggleSupervisor(id){ const pr=supervisors.find(x=>x.id===id); if(!pr||id===currentUser.id) return;
+async function toggleSupervisor(id){ const pr=supervisors.find(x=>x.id===id); if(!pr||id===currentUser.id||mainAdminGuard(pr,"إيقاف حسابه")) return;
   if(!confirm((pr.is_active?"إيقاف":"تفعيل")+" حساب "+pr.email+"؟")) return;
   const {error}=await sb.from("profiles").update({is_active:!pr.is_active}).eq("id",id);
   if(error){ toast("تعذّر التنفيذ: "+error.message,true); return; }
@@ -1580,9 +1608,15 @@ $("backupBtn").onclick=backupJson;
 $("summaryPrintBtn").onclick=printSummary;
 $("templateBtn").onclick=downloadTemplate; $("templateBtn2").onclick=downloadTemplate;
 $("refSearch").addEventListener("input",renderReferenceAdmin);
-["filterSupervisor","filterSchool","filterWilayat","filterYear","filterRating","filterLock","filterFrom","filterTo","sortBy"].forEach(id=>{
-  $(id).addEventListener("change",()=>{ regPage=1; renderVisits(); }); });
-$("searchBox").addEventListener("input",()=>{ regPage=1; });
+FILTER_IDS.forEach(id=>{
+  $(id).addEventListener("change",()=>{ regPage=1;
+    if(id==="filterWilayat"){ populateFilters(); }
+    if(id==="filterSchool"){ const w=schoolWilayat($("filterSchool").value);
+      if(w) $("filterWilayat").value=w; populateFilters(); }
+    saveFilters(); renderVisits(); renderDashboard(); }); });
+$("clearFiltersBtn").onclick=()=>{ FILTER_IDS.forEach(id=>{ if($(id)) $(id).value=id==="sortBy"?"new":""; });
+  $("searchBox").value=""; localStorage.removeItem("visitFilters"); regPage=1; populateFilters(); renderVisits(); renderDashboard(); };
+$("searchBox").addEventListener("input",()=>{ regPage=1; saveFilters(); renderVisits(); });
 $("prevPageBtn").onclick=()=>{ if(regPage>1){regPage--; renderVisits();} };
 $("nextPageBtn").onclick=()=>{ regPage++; renderVisits(); };
 $("emailBtn").onclick=()=>emailVisit();
@@ -1809,7 +1843,7 @@ $("credResetBtn").onclick=async()=>{ if(!credCtx) return;
     $("credStatus").textContent="أُرسل رابط الاستعادة إلى "+credCtx.email+" ✓ الآن أرسل الرسالة الجاهزة واتساب أو إيميل.";
   }catch(err){ $("credStatus").textContent="تعذّر إرسال رابط الاستعادة: "+err.message+" (تأكد من ضبط Site URL وRedirect URLs في Supabase)"; }
   $("credResetBtn").disabled=false; };
-function sendCredentials(id){ const pr=supervisors.find(x=>x.id===id); if(!pr) return;
+function sendCredentials(id){ const pr=supervisors.find(x=>x.id===id); if(!pr||mainAdminGuard(pr,"إرسال رابط استعادة كلمة مرور له")) return;
   showCredentials({id:pr.id,name:pr.full_name||"",email:pr.email,phone:pr.phone||$("phone_"+id)?.value.trim()||""}); }
 $("forgotLink").onclick=async e=>{ e.preventDefault();
   const email=($("loginEmail").value.trim()||prompt("اكتب بريدك الإلكتروني المسجل:")||"").trim().toLowerCase();
@@ -2220,6 +2254,10 @@ const PERM_TEMPLATES={
  supervisor:{createVisit:true,editOwn:true,deleteOwn:true,exportExcel:true,sharePdf:true,specialistEmail:true},
  senior:{createVisit:true,editOwn:true,deleteOwn:true,viewTeam:true,exportExcel:true,sharePdf:true,specialistEmail:true,activityLog:true},
  admin:Object.fromEntries(PERMS.map(([k])=>[k,true]))};
+const MAIN_ADMIN_EMAIL="nho2966@gmail.com";
+function isMainAdmin(pr){ return !!pr&&(pr.is_main_admin===true||String(pr.email||"").toLowerCase()===MAIN_ADMIN_EMAIL); }
+function mainAdminGuard(pr,action){ if(isMainAdmin(pr)&&pr.id!==currentUser.id){
+  toast("👑 هذا هو الأدمن الرئيسي؛ لا يمكن "+action+" من أي مستخدم آخر.",true); return true; } return false; }
 function userPerms(pr){ return {...(PERM_TEMPLATES[pr?.role]||PERM_TEMPLATES.supervisor),...(pr?.permissions||{})}; }
 function hasPerm(key){ if(currentProfile?.role==="admin") return true; return !!userPerms(currentProfile)[key]; }
 function permSummary(pr){ const p=userPerms(pr); return PERMS.filter(([k])=>p[k]).map(([,l])=>l).join("، ")||"لا صلاحيات"; }
@@ -2249,7 +2287,8 @@ async function renderUsers(){
       const avg=myVisits.filter(v=>v.percentage!=null);
       const lastAct=activityAll.filter(a=>a.user_id===pr.id).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))[0];
       const p=userPerms(pr);
-      return '<div class="card" style="margin-bottom:10px"><div class="toolbar"><b>'+esc(pr.full_name||"—")+(self?" (أنت)":"")+"</b>"
+      const main=isMainAdmin(pr),lockedMain=main&&!self;
+      return '<div class="card" style="margin-bottom:10px"><div class="toolbar"><b>'+esc(pr.full_name||"—")+(self?" (أنت)":"")+(main?' <span class="badge">👑 الأدمن الرئيسي</span>':"")+"</b>"
       +'<span class="muted" dir="ltr">'+esc(pr.email)+"</span><span>"+(pr.is_active?"✅ نشط":"⛔ موقوف")+"</span>"
       +'<span class="muted">'+myVisits.length+" زيارة، متوسط "+(avg.length?Math.round(avg.reduce((a,v)=>a+v.percentage,0)/avg.length)+"%":"—")
       +"، آخر نشاط: "+(lastAct?fmtDateTime(lastAct.created_at):"—")+"</span></div>"
@@ -2265,18 +2304,19 @@ async function renderUsers(){
       +'<div>'+["supervisor","senior","admin"].map(r=>'<button type="button" class="ghost" onclick="applyPermTemplate(\''+pr.id+"','"+r+'\')">قالب '+roleName(r)+"</button>").join(" ")+"</div>"
       +PERMS.map(([k,l])=>'<label style="display:inline-block;margin:4px 10px"><input type="checkbox" id="perm_'+pr.id+"_"+k+'" '+(p[k]?"checked":"")+"> "+l+"</label>").join("")
       +"</details>"
+      +(lockedMain?'<p class="muted">🔒 حساب الأدمن الرئيسي محمي: لا يمكن إيقافه أو تخفيض دوره أو تعديل صلاحياته أو إلزام تغيير كلمة مروره أو إرسال رابط استعادة له أو نقل زياراته من أي مستخدم آخر.</p>':"")
       +'<div class="actions" style="justify-content:flex-start">'
-      +'<button type="button" class="secondary" onclick="saveUserRow(\''+pr.id+'\')">💾 حفظ</button>'
-      +(self?"":'<button type="button" class="'+(pr.is_active?"danger":"secondary")+'" onclick="toggleUserActive(\''+pr.id+'\')">'+(pr.is_active?"⛔ إيقاف الحساب":"✅ إعادة تنشيط")+"</button>")
+      +'<button type="button" class="secondary" '+(lockedMain?"disabled":"")+' onclick="saveUserRow(\''+pr.id+'\')">💾 حفظ</button>'
+      +(self||lockedMain?"":'<button type="button" class="'+(pr.is_active?"danger":"secondary")+'" onclick="toggleUserActive(\''+pr.id+'\')">'+(pr.is_active?"⛔ إيقاف الحساب":"✅ إعادة تنشيط")+"</button>")
       +'<button type="button" class="ghost" onclick="sendCredentials(\''+pr.id+'\')">📨 بيانات الدخول / استعادة</button>'
-      +'<button type="button" class="ghost" onclick="forcePasswordChange(\''+pr.id+'\')">🔑 إلزام تغيير كلمة المرور</button>'
-      +'<button type="button" class="ghost" onclick="transferUserVisits(\''+pr.id+'\')">🔀 نقل زياراته لمستخدم آخر</button>'
+      +'<button type="button" class="ghost" '+(lockedMain?"disabled":"")+' onclick="forcePasswordChange(\''+pr.id+'\')">🔑 إلزام تغيير كلمة المرور</button>'
+      +'<button type="button" class="ghost" '+(lockedMain?"disabled":"")+' onclick="transferUserVisits(\''+pr.id+'\')">🔀 نقل زياراته لمستخدم آخر</button>'
       +"</div></div>"; }).join("");
 }
 function applyPermTemplate(id,role){ const t=PERM_TEMPLATES[role];
   PERMS.forEach(([k])=>{ const el=$("perm_"+id+"_"+k); if(el) el.checked=!!t[k]; });
   toast("طُبّق قالب "+roleName(role)+" — اضغط حفظ لتثبيته."); }
-async function saveUserRow(id){ const pr=supervisors.find(x=>x.id===id); if(!pr) return;
+async function saveUserRow(id){ const pr=supervisors.find(x=>x.id===id); if(!pr||mainAdminGuard(pr,"تعديل بياناته أو صلاحياته")) return;
   const role=$("u_role_"+id).value;
   if(id===currentUser.id&&role!=="admin"){ toast("لا يمكنك تخفيض دورك بنفسك.",true); return; }
   if(pr.role==="admin"&&role!=="admin"&&supervisors.filter(p=>p.role==="admin"&&p.is_active).length<=1){
@@ -2294,7 +2334,7 @@ async function saveUserRow(id){ const pr=supervisors.find(x=>x.id===id); if(!pr)
   toast("حُفظت بيانات وصلاحيات "+pr.email+" ✓");
   const {data}=await sb.from("profiles").select("*").order("created_at"); supervisors=data||[]; profilesAll=supervisors;
   renderAdmin(); }
-async function toggleUserActive(id){ const pr=supervisors.find(x=>x.id===id); if(!pr) return;
+async function toggleUserActive(id){ const pr=supervisors.find(x=>x.id===id); if(!pr||mainAdminGuard(pr,"إيقاف حسابه")) return;
   if(id===currentUser.id){ toast("لا يمكنك إيقاف حسابك بنفسك.",true); return; }
   if(pr.is_active&&pr.role==="admin"&&supervisors.filter(p=>p.role==="admin"&&p.is_active).length<=1){
     toast("لا يمكن إيقاف آخر مدير نشط.",true); return; }
@@ -2309,12 +2349,12 @@ async function toggleUserActive(id){ const pr=supervisors.find(x=>x.id===id); if
   toast(pr.is_active?"أُوقف الحساب ✓":"أُعيد تنشيط الحساب ✓");
   const {data}=await sb.from("profiles").select("*").order("created_at"); supervisors=data||[]; profilesAll=supervisors;
   renderAdmin(); }
-async function forcePasswordChange(id){ const pr=supervisors.find(x=>x.id===id);
+async function forcePasswordChange(id){ const pr=supervisors.find(x=>x.id===id); if(mainAdminGuard(pr,"إلزام تغيير كلمة مروره")) return;
   if(!confirm("إلزام "+(pr?.email||"")+" بتغيير كلمة المرور عند الدخول التالي؟")) return;
   const {error}=await sb.from("profiles").update({must_change_password:true}).eq("id",id);
   if(error){ toast("تعذّر: "+error.message,true); return; }
   logActivity("force_password_change",{email:pr?.email||""}); toast("سيُطلب منه تغيير كلمة المرور عند الدخول التالي ✓"); }
-async function transferUserVisits(id){ const pr=supervisors.find(x=>x.id===id); if(!pr) return;
+async function transferUserVisits(id){ const pr=supervisors.find(x=>x.id===id); if(!pr||mainAdminGuard(pr,"نقل زياراته")) return;
   const others=supervisors.filter(p=>p.id!==id&&p.is_active);
   const to=prompt("نقل كل زيارات "+pr.email+" إلى مستخدم آخر. اكتب بريده:\n"+others.map(p=>p.email).join("\n")); if(!to?.trim()) return;
   const target=others.find(p=>p.email.toLowerCase()===to.trim().toLowerCase());
