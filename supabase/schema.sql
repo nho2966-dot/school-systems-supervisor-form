@@ -854,3 +854,70 @@ end; $$;
 drop trigger if exists visits_guard_update on public.visits;
 create trigger visits_guard_update before update on public.visits
   for each row execute function public.guard_visit_update();
+
+
+-- ===== الاسم الظاهر + الدور المزدوج (step15) =====
+-- الخطوة 15: الاسم الظاهر + الدور المزدوج «مشرف + أدمن»
+-- آمن لإعادة التشغيل. يُشغَّل مرة واحدة في Supabase ← SQL Editor ← New query ← Run
+-- (بعد step14-final-all-in-one.sql الذي شغّله ناصر بنجاح)
+
+-- 1) عمود «يعمل كمشرف أيضًا» للمدير/المشرف الأول
+alter table public.profiles add column if not exists also_supervisor boolean not null default false;
+
+-- 2) ناصر: أدمن رئيسي + مشرف فعلي في الوقت نفسه
+update public.profiles
+set also_supervisor = true, is_main_admin = true, role = 'admin', is_active = true
+where lower(email) = 'nho2966@gmail.com';
+
+-- 3) الحارس: يسمح للمستخدم بتعديل اسمه الظاهر بنفسه،
+--    ويمنع تغيير also_supervisor إلا من مدير النظام/إدارة المستخدمين،
+--    وصف الأدمن الرئيسي لا يعدّله إلا هو نفسه
+create or replace function public.guard_profile_update() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if old.is_main_admin and auth.uid() is not null and auth.uid() <> old.id then
+    new.email := old.email;
+    new.full_name := old.full_name;
+    new.role := old.role;
+    new.is_active := old.is_active;
+    new.phone := old.phone;
+    new.team_lead_id := old.team_lead_id;
+    new.monthly_target := old.monthly_target;
+    new.permissions := old.permissions;
+    new.also_supervisor := old.also_supervisor;
+    new.must_change_password := old.must_change_password;
+    new.is_main_admin := old.is_main_admin;
+    return new;
+  end if;
+  if auth.uid() is not null and auth.uid() <> old.id then
+    new.is_main_admin := old.is_main_admin;
+  end if;
+  if auth.uid() is not null and not public.has_perm('manageUsers') then
+    if auth.uid() <> old.id then
+      raise exception 'لا يمكنك تعديل ملف مستخدم آخر';
+    end if;
+    -- يُسمح للمستخدم بتعديل اسمه الظاهر وكلمة مروره فقط
+    new.id := old.id;
+    new.email := old.email;
+    new.role := old.role;
+    new.is_active := old.is_active;
+    new.created_at := old.created_at;
+    new.phone := old.phone;
+    new.team_lead_id := old.team_lead_id;
+    new.monthly_target := old.monthly_target;
+    new.permissions := old.permissions;
+    new.also_supervisor := old.also_supervisor;
+    new.is_main_admin := old.is_main_admin;
+    if new.must_change_password and not old.must_change_password then
+      new.must_change_password := old.must_change_password;
+    end if;
+  end if;
+  return new;
+end; $$;
+drop trigger if exists profiles_guard_update on public.profiles;
+create trigger profiles_guard_update before update on public.profiles
+  for each row execute function public.guard_profile_update();
+
+-- تحقق: يجب أن يظهر also_supervisor = true لحساب الأدمن الرئيسي
+select email, full_name, role, is_active, is_main_admin, also_supervisor
+from public.profiles order by created_at;
