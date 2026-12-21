@@ -453,6 +453,56 @@ html[data-theme="dark"] #loginLogos .mOnLight{display:block!important}
 .barLogoR{justify-content:flex-start}.barLogoL{justify-content:flex-end;margin-inline-start:auto}
 .barLogos img{width:auto;height:auto;object-fit:contain;display:block;max-width:min(var(--bw,420px),44vw);max-height:min(var(--bh,72px),72px)}
 @media(max-width:760px){.barLogos{gap:10px}.barLogos img{max-width:min(var(--bw,420px),45vw);max-height:min(var(--bh,72px),56px)}}
+
+/* ===== mobile-compact-final: أبعاد جوال مدمجة متناسقة ===== */
+@media(max-width:760px){
+ header .hdrIn{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"logo logo" "title tools";row-gap:0;align-items:center}
+ .hdrTitle{padding:7px 12px 8px;padding-inline-start:max(12px,env(safe-area-inset-right));min-width:0}
+ header h1{font-size:.98rem;line-height:1.4;margin:0;text-wrap:balance;overflow-wrap:break-word}
+ .topTools{flex-direction:row;flex-wrap:nowrap;gap:6px;width:auto;padding:7px 12px 8px;padding-inline-end:max(12px,env(safe-area-inset-left));align-items:center}
+ .topTools button{width:42px;height:42px;min-height:42px;padding:0;font-size:1.05rem;flex:0 0 auto}
+ .toolLbl{display:none}
+ #a11yPanel{margin:0 8px 8px;padding:10px}
+ main{margin-top:8px;padding-inline:max(8px,env(safe-area-inset-left),env(safe-area-inset-right))}
+ #mainNav{padding:6px;border-radius:12px}
+ .navUser{gap:6px;margin-bottom:6px;align-items:center}
+ #userInfo{flex:1 1 auto;min-width:0;line-height:1.3}
+ .userInfoName{font-size:.95rem;white-space:normal;overflow-wrap:anywhere}
+ .userInfoRole{font-size:.74rem;white-space:normal}
+ .navUser button{min-height:40px;height:40px;padding-inline:9px;font-size:.88rem;flex:0 0 auto}
+ #themeBtn{width:40px;padding:0}
+ .navScroll{gap:6px;padding:1px 12px 3px;scroll-padding-inline:12px}
+ .navScroll button{min-height:40px;height:40px;padding:4px 12px;font-size:.9rem}
+ #crumb{font-size:.82rem;margin:6px 2px 4px}
+ .toolbar{gap:6px;margin-bottom:8px}
+ .toolbar>b{font-size:1rem;line-height:1.4}
+ .toolbar button{min-height:42px;padding:6px 8px;font-size:.9rem}
+ .statGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:8px}
+ .stat{padding:9px 6px;border-radius:12px}
+ .stat b{font-size:1.3rem;line-height:1.25}
+ .stat span{font-size:.76rem;line-height:1.45;display:block}
+ .card{padding:11px;margin-bottom:9px}
+ details{margin-bottom:9px}
+ .filters{gap:6px;margin-bottom:8px}
+ .filters>*{flex:1 1 calc(50% - 3px);min-width:0}
+}
+@media(max-width:430px){
+ header h1{font-size:.94rem}
+ .stat{padding:8px 5px}
+ .stat b{font-size:1.22rem}
+}
+@media(max-width:360px){
+ .hdrTitle{padding-inline-start:10px}
+ header h1{font-size:.88rem;line-height:1.35}
+ .topTools{gap:5px;padding-inline-end:10px}
+ .topTools button{width:38px;height:38px;min-height:38px}
+ .navUser{gap:5px}
+ .userInfoName{font-size:.88rem}
+ .navUser button{padding-inline:7px;font-size:.82rem}
+ #themeBtn{width:38px}
+ .navScroll button{padding-inline:10px;font-size:.85rem}
+ .toolbar button{font-size:.85rem}
+}
 </style>
 </head>
 <body>
@@ -826,7 +876,7 @@ const REASON_CATS=["نقص أجهزة/بنية","ضعف شبكة/إنترنت","
 function needsReason(kind,val){ return (kind==="duty"&&(val==="جزئيًا"||val==="لا"))||(kind==="check"&&val==="لا"); }
 function reasonText(r){ if(!r) return ""; return [r.cat,r.text].filter(x=>String(x||"").trim()).join(" — "); }
 function itemReason(data,si,ii){ return data?.item_reasons?.[si+"_"+ii]||null; }
-const APP_VERSION="2026.12.21-26";
+const APP_VERSION="2026.12.21-27";
 const DEFAULT_SECTIONS=JSON.parse(JSON.stringify(SECTIONS));
 const DEFAULT_PRIVATE_SECTIONS=JSON.parse(JSON.stringify(PRIVATE_SECTIONS));
 let currentVisitType="specialist";
@@ -5029,6 +5079,7 @@ window.showPostSaveOptions=function(v,isNew){
 
 /* ===== مستجدات النظام والتحديث التلقائي ===== */
 const CHANGELOG={
+ "2026.12.21-27":["إصلاح أبعاد صفحة الجوال نهائيًا: ترويسة عنوان مدمجة في صف واحد مع أزرار وصول وملء شاشة أيقونية جنبًا لجنب، وصف مستخدم وتنقل وبطاقات إحصاء أقصر بهوامش متناسقة دون فراغات أو قص أو تمرير أفقي، مع بقاء الشريط الأبيض وشعار الوزارة يمينًا وشعار اليسار من الأدمن."],
  "2026.12.21-26":["شعار الوزارة داخل شريط أبيض بعرض الصفحة كاملًا في أعلى كل صفحة لا يعلوه شيء، يمينًا بنسخة النص الداكن مع حد وظل خفيف يميّزه عن الثيم، في ترويسة الموقع وشاشة الدخول والاستمارة والطباعة وPDF وتقارير الأقسام والملخص. ومن إدارة الشعارات بلوحة الأدمن يمكن استبدال شعار الوزارة الأيمن وإضافة شعار آخر على اليسار مع تفعيل وحجم كل منهما وحفظهما لجميع المستخدمين."],
  "2026.12.21-25":["إصلاح اتجاه شعار الوزارة وحجمه على الجوال ليظهر الخنجر يمينًا ونص «وزارة التعليم» مقروءًا بوضوح دون انعكاس، وإبراز الخنجر بحجم واضح متناسق مع النص، وإظهار اسم المستخدم كاملًا بسطرين عند الحاجة دون قص."],
  "2026.12.21-25":["شعار الوزارة أُعيد بناؤه من الترويسة الرسمية بخنجر بارز ونص «وزارة التعليم» واضح باتجاه صحيح، وصار أول عنصر في أعلى كل صفحة: ترويسة الموقع وشاشة الدخول والاستمارة والطباعة وPDF وتقارير الأقسام والملخص، يمينًا ومتناسقًا دون خلفية بيضاء."],
