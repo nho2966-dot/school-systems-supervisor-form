@@ -550,6 +550,19 @@ html[data-theme="dark"] #loginLogos .mOnLight{display:block!important}
  .navScroll button{font-size:.83rem}
  .stat{min-height:88px}.stat b{font-size:1.22rem}.stat span{font-size:.74rem}
 }
+
+/* ===== ministry-logo-right-force: شعار الوزارة يمينًا قسرًا في كل المواضع ===== */
+.barLogos,.printHeader,.ministryBar,#siteLogos,#loginLogos{direction:rtl!important}
+.barLogos{display:flex!important;flex-direction:row!important;justify-content:space-between!important;align-items:center;width:100%;box-sizing:border-box}
+.barLogoR{order:1!important;margin-left:auto!important;margin-right:0!important;justify-content:flex-start!important;text-align:right!important}
+.barLogoL{order:2!important;margin-right:auto!important;margin-left:0!important;justify-content:flex-end!important;text-align:left!important}
+.printHeader{text-align:right!important}
+@media print{
+ .printHeader{direction:rtl!important;text-align:right!important}
+ .printHeader .barLogos,.ministryBar .barLogos{direction:rtl!important;flex-direction:row!important}
+ .printHeader .barLogoR,.ministryBar .barLogoR{margin-left:auto!important;margin-right:0!important}
+ .printHeader .barLogoL,.ministryBar .barLogoL{margin-right:auto!important;margin-left:0!important}
+}
 </style>
 </head>
 <body>
@@ -923,7 +936,7 @@ const REASON_CATS=["نقص أجهزة/بنية","ضعف شبكة/إنترنت","
 function needsReason(kind,val){ return (kind==="duty"&&(val==="جزئيًا"||val==="لا"))||(kind==="check"&&val==="لا"); }
 function reasonText(r){ if(!r) return ""; return [r.cat,r.text].filter(x=>String(x||"").trim()).join(" — "); }
 function itemReason(data,si,ii){ return data?.item_reasons?.[si+"_"+ii]||null; }
-const APP_VERSION="2026.12.21-28";
+const APP_VERSION="2026.12.21-29";
 const DEFAULT_SECTIONS=JSON.parse(JSON.stringify(SECTIONS));
 const DEFAULT_PRIVATE_SECTIONS=JSON.parse(JSON.stringify(PRIVATE_SECTIONS));
 let currentVisitType="specialist";
@@ -4722,15 +4735,15 @@ function logoRow(place,forPrint){
 function barLogoSrcs(){ const oh=officialHeader();
   return {oh,right:(oh.src||OFFICIAL_SRC),left:(oh.leftEnabled!==false?oh.leftSrc:"")}; }
 function barLogosHtml(forReport){ const {oh,right,left}=barLogoSrcs(); let h="";
-  const rImg=(oh.enabled!==false&&right)?'<div class="barLogoR" style="--bw:'+(oh.width||420)+'px;--bh:'+(oh.height||72)+'px"><img src="'+right+'" alt="شعار سلطنة عُمان — وزارة التعليم"'+(forReport?' style="width:auto;height:auto;max-width:min('+(oh.width||420)+'px,46%);max-height:'+(oh.height||72)+'px;object-fit:contain;display:block"':"")+"></div>":"";
-  const lImg=left?'<div class="barLogoL" style="--bw:'+(oh.leftWidth||220)+'px;--bh:'+(oh.leftHeight||72)+'px"><img src="'+left+'" alt="الشعار الأيسر"'+(forReport?' style="width:auto;height:auto;max-width:min('+(oh.leftWidth||220)+'px,46%);max-height:'+(oh.leftHeight||72)+'px;object-fit:contain;display:block"':"")+"></div>":"";
-  if(rImg||lImg)h='<div class="barLogos"'+(forReport?' style="display:flex;justify-content:space-between;align-items:center;gap:16px;width:100%;box-sizing:border-box"':"")+">"+rImg+lImg+"</div>";
+  const rImg=(oh.enabled!==false&&right)?'<div class="barLogoR" style="order:1;margin-left:auto;margin-right:0;--bw:'+(oh.width||420)+'px;--bh:'+(oh.height||72)+'px"><img src="'+right+'" alt="شعار سلطنة عُمان — وزارة التعليم"'+(forReport?' style="width:auto;height:auto;max-width:min('+(oh.width||420)+'px,46%);max-height:'+(oh.height||72)+'px;object-fit:contain;display:block"':"")+"></div>":"";
+  const lImg=left?'<div class="barLogoL" style="order:2;margin-right:auto;margin-left:0;--bw:'+(oh.leftWidth||220)+'px;--bh:'+(oh.leftHeight||72)+'px"><img src="'+left+'" alt="الشعار الأيسر"'+(forReport?' style="width:auto;height:auto;max-width:min('+(oh.leftWidth||220)+'px,46%);max-height:'+(oh.leftHeight||72)+'px;object-fit:contain;display:block"':"")+"></div>":"";
+  if(rImg||lImg)h='<div class="barLogos"'+(forReport?' style="direction:rtl;display:flex;flex-direction:row;justify-content:space-between;align-items:center;gap:16px;width:100%;box-sizing:border-box"':"")+">"+rImg+lImg+"</div>";
   return h; }
 window.logosReportHtml=function(){
   let inner=barLogosHtml(true);
   const extra=logoRow("report",true); if(extra)inner+='<div style="margin-top:6px">'+extra+"</div>";
   if(!inner)return "";
-  return '<div class="ministryBar" style="background:#fff;width:100%;box-sizing:border-box;padding:8px 12px;margin:0 0 12px;border-bottom:1px solid #d7e0e8;box-shadow:0 2px 8px rgba(15,40,70,.12);page-break-inside:avoid;break-inside:avoid">'+inner+"</div>";
+  return '<div class="ministryBar" style="direction:rtl;background:#fff;width:100%;box-sizing:border-box;padding:8px 12px;margin:0 0 12px;border-bottom:1px solid #d7e0e8;box-shadow:0 2px 8px rgba(15,40,70,.12);page-break-inside:avoid;break-inside:avoid">'+inner+"</div>";
 };
 window.logosFooterHtml=function(){ const f=logoRow("footer",true);
   return f?'<div style="margin-top:16px;border-top:1px solid #ccc;padding-top:8px">'+f+"</div>":""; };
@@ -5126,6 +5139,7 @@ window.showPostSaveOptions=function(v,isNew){
 
 /* ===== مستجدات النظام والتحديث التلقائي ===== */
 const CHANGELOG={
+ "2026.12.21-29":["تثبيت شعار الوزارة في الجهة اليمنى من الشريط الأبيض أعلى كل صفحة في الطباعة وPDF وتقارير الأقسام والملخص والاستمارة والموقع وشاشة الدخول، والشعار الأيسر الاختياري في الجهة اليسرى، بغض النظر عن اتجاه الصفحة أو المحاذاة المحفوظة."],
  "2026.12.21-28":["توحيد أبعاد البطاقات والأزرار على الجوال: ارتفاع وخط وأيقونة موحدة لكل الأزرار، أزرار الإجراءات والفلاتر شبكة عمودين متساويين، التنقل زرّان متساويان بالصف بلا قص، وبطاقات الإحصاء بارتفاع موحد لكل الصفوف، مع بقاء الشريط الأبيض وشعار الوزارة."],
  "2026.12.21-27":["إصلاح أبعاد صفحة الجوال نهائيًا: ترويسة عنوان مدمجة في صف واحد مع أزرار وصول وملء شاشة أيقونية جنبًا لجنب، وصف مستخدم وتنقل وبطاقات إحصاء أقصر بهوامش متناسقة دون فراغات أو قص أو تمرير أفقي، مع بقاء الشريط الأبيض وشعار الوزارة يمينًا وشعار اليسار من الأدمن."],
  "2026.12.21-26":["شعار الوزارة داخل شريط أبيض بعرض الصفحة كاملًا في أعلى كل صفحة لا يعلوه شيء، يمينًا بنسخة النص الداكن مع حد وظل خفيف يميّزه عن الثيم، في ترويسة الموقع وشاشة الدخول والاستمارة والطباعة وPDF وتقارير الأقسام والملخص. ومن إدارة الشعارات بلوحة الأدمن يمكن استبدال شعار الوزارة الأيمن وإضافة شعار آخر على اليسار مع تفعيل وحجم كل منهما وحفظهما لجميع المستخدمين."],
