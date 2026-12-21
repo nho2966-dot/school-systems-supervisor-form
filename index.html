@@ -503,6 +503,53 @@ html[data-theme="dark"] #loginLogos .mOnLight{display:block!important}
  .navScroll button{padding-inline:10px;font-size:.85rem}
  .toolbar button{font-size:.85rem}
 }
+
+/* ===== mobile-cards-buttons-uniform: بطاقات وأزرار جوال موحدة الأبعاد ===== */
+@media screen and (max-width:760px){
+ /* أزرار موحدة الارتفاع والخط والأيقونة في كل الشاشات */
+ button,.btn{min-height:44px;height:44px;padding:6px 10px;font-size:.9rem;line-height:1.3;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-align:center;white-space:normal;overflow-wrap:break-word}
+ button svg,.btn svg{width:18px;height:18px;flex:0 0 18px}
+ .topTools button,#themeBtn,.comboToggle,.stepper button{width:44px;height:44px;min-height:44px;padding:0;flex:0 0 44px}
+ .navUser button{height:44px;min-height:44px;font-size:.88rem}
+ .chipBtn,#sectionNav button,.seg button,.dynCardTools button,.secPrintBtn{height:40px;min-height:40px;font-size:.86rem;padding:4px 10px}
+ .chipItem button{height:32px;min-height:32px;padding:2px 7px}
+ td button,th button{height:40px;min-height:40px;font-size:.84rem;padding:4px 8px;width:100%}
+ .comboOpt{height:auto;min-height:44px;justify-content:flex-start;text-align:start}
+ /* حقول وفلاتر بارتفاع موحد */
+ input:not([type=checkbox]):not([type=radio]),select{height:44px;min-height:44px;padding:6px 10px;font-size:1rem;box-sizing:border-box}
+ textarea{min-height:88px;padding:9px 10px;font-size:1rem;box-sizing:border-box}
+ input[type=file]{padding:8px 10px}
+ /* أزرار الإجراءات والفلاتر: شبكة عمودين متساويين تمامًا */
+ .toolbar,.actions,.dynActions,.filters,#adminTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
+ .toolbar>*,.actions>*,.dynActions>*,.filters>*,#adminTabs>*{min-width:0;width:100%;margin:0;box-sizing:border-box}
+ .toolbar>b,.toolbar>h2,.toolbar>h3,.toolbar input[type=search],.filters input[type=search],#pageInfo{grid-column:1/-1}
+ .toolbar>span:empty{display:none}
+ #pageInfo{text-align:center;order:3;align-self:center}
+ .toolbar label,.filters label{display:flex;align-items:center;gap:6px;min-height:44px;font-size:.88rem}
+ .modalBox .actions,.modalBox .toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
+ /* التنقل: زرّان متساويان بالصف، بلا قص ولا انزلاق */
+ .navScroll{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;overflow:visible;padding:0;-webkit-mask-image:none;mask-image:none}
+ .navScroll>*{min-width:0;width:100%}
+ .navScroll button{height:44px;min-height:44px;padding:4px 8px;font-size:.88rem;white-space:normal}
+ /* بطاقات إحصاء بارتفاع موحد لكل الصفوف */
+ .statGrid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:8px;align-items:stretch}
+ .stat{height:100%;min-height:94px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;box-sizing:border-box}
+ .stat b{font-size:1.35rem;line-height:1.25}
+ .stat span{font-size:.78rem;line-height:1.45}
+ /* بطاقات وثيمات متناسقة */
+ .card{padding:12px}
+ .themeGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .themeCard{min-height:96px;padding:10px;box-sizing:border-box}
+ .dynCard{margin:10px 0;padding:12px}
+ .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;width:100%;box-sizing:border-box}
+ .seg button{width:100%}
+ summary{min-height:48px}
+}
+@media screen and (max-width:360px){
+ button,.btn{font-size:.85rem;padding:5px 7px}
+ .navScroll button{font-size:.83rem}
+ .stat{min-height:88px}.stat b{font-size:1.22rem}.stat span{font-size:.74rem}
+}
 </style>
 </head>
 <body>
@@ -876,7 +923,7 @@ const REASON_CATS=["نقص أجهزة/بنية","ضعف شبكة/إنترنت","
 function needsReason(kind,val){ return (kind==="duty"&&(val==="جزئيًا"||val==="لا"))||(kind==="check"&&val==="لا"); }
 function reasonText(r){ if(!r) return ""; return [r.cat,r.text].filter(x=>String(x||"").trim()).join(" — "); }
 function itemReason(data,si,ii){ return data?.item_reasons?.[si+"_"+ii]||null; }
-const APP_VERSION="2026.12.21-27";
+const APP_VERSION="2026.12.21-28";
 const DEFAULT_SECTIONS=JSON.parse(JSON.stringify(SECTIONS));
 const DEFAULT_PRIVATE_SECTIONS=JSON.parse(JSON.stringify(PRIVATE_SECTIONS));
 let currentVisitType="specialist";
@@ -5079,6 +5126,7 @@ window.showPostSaveOptions=function(v,isNew){
 
 /* ===== مستجدات النظام والتحديث التلقائي ===== */
 const CHANGELOG={
+ "2026.12.21-28":["توحيد أبعاد البطاقات والأزرار على الجوال: ارتفاع وخط وأيقونة موحدة لكل الأزرار، أزرار الإجراءات والفلاتر شبكة عمودين متساويين، التنقل زرّان متساويان بالصف بلا قص، وبطاقات الإحصاء بارتفاع موحد لكل الصفوف، مع بقاء الشريط الأبيض وشعار الوزارة."],
  "2026.12.21-27":["إصلاح أبعاد صفحة الجوال نهائيًا: ترويسة عنوان مدمجة في صف واحد مع أزرار وصول وملء شاشة أيقونية جنبًا لجنب، وصف مستخدم وتنقل وبطاقات إحصاء أقصر بهوامش متناسقة دون فراغات أو قص أو تمرير أفقي، مع بقاء الشريط الأبيض وشعار الوزارة يمينًا وشعار اليسار من الأدمن."],
  "2026.12.21-26":["شعار الوزارة داخل شريط أبيض بعرض الصفحة كاملًا في أعلى كل صفحة لا يعلوه شيء، يمينًا بنسخة النص الداكن مع حد وظل خفيف يميّزه عن الثيم، في ترويسة الموقع وشاشة الدخول والاستمارة والطباعة وPDF وتقارير الأقسام والملخص. ومن إدارة الشعارات بلوحة الأدمن يمكن استبدال شعار الوزارة الأيمن وإضافة شعار آخر على اليسار مع تفعيل وحجم كل منهما وحفظهما لجميع المستخدمين."],
  "2026.12.21-25":["إصلاح اتجاه شعار الوزارة وحجمه على الجوال ليظهر الخنجر يمينًا ونص «وزارة التعليم» مقروءًا بوضوح دون انعكاس، وإبراز الخنجر بحجم واضح متناسق مع النص، وإظهار اسم المستخدم كاملًا بسطرين عند الحاجة دون قص."],
