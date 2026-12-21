@@ -333,18 +333,71 @@ td button,td .btn{white-space:nowrap}
 #siteLogos{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:flex-start}
 @media(max-width:760px){.ministryLogo img{max-width:min(var(--ohW,460px),58vw);max-height:min(var(--ohH,96px),48px)}}
 @media print{#siteLogos,#loginLogos{display:none!important}}
+
+/* ===== mobile-header-nav-fix: رأس وتنقل الجوال ===== */
+.hdrTitle{flex:1 1 auto;min-width:0}
+#siteLogos{flex:0 0 auto;max-width:46vw}
+#mainNav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.navUser{display:flex;align-items:center;gap:8px;flex:0 1 auto;min-width:0}
+.navScroll{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:1 1 auto;justify-content:flex-end}
+@media(max-width:760px){
+ header{padding:10px max(12px,env(safe-area-inset-left),env(safe-area-inset-right))}
+ header .hdrIn{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"logo title tools";align-items:center;gap:10px}
+ #siteLogos{grid-area:logo;max-width:34vw}
+ .hdrTitle{grid-area:title}
+ .ministryLogo .plate{padding:4px 7px;border-radius:8px}
+ .ministryLogo img{max-width:28vw;max-height:50px}
+ header h1{font-size:1rem;line-height:1.45;margin:0;text-wrap:balance}
+ .topTools{grid-area:tools;flex-direction:column;flex-wrap:nowrap;gap:6px;width:auto}
+ .topTools button{width:44px;height:44px;min-height:44px;padding:0;font-size:1.15rem}
+ .toolLbl{display:none}
+ #mainNav{display:block;position:static;padding:8px}
+ .navUser{flex-wrap:nowrap;margin-bottom:8px}
+ #userInfo{flex:1 1 auto;min-width:0;max-width:none}
+ .userInfoName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .userInfoRole{white-space:normal}
+ .navUser button{flex:0 0 auto;min-height:44px;padding-inline:10px}
+ #themeBtn{width:44px;padding:0}
+ .navScroll{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;justify-content:flex-start;scroll-snap-type:x proximity;scroll-padding-inline:14px;padding:2px 14px 6px;scrollbar-width:none;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 20px,#000 calc(100% - 20px),transparent);
+  mask-image:linear-gradient(90deg,transparent,#000 20px,#000 calc(100% - 20px),transparent)}
+ .navScroll::-webkit-scrollbar{display:none}
+ .navScroll>*{flex:0 0 auto;scroll-snap-align:start}
+ .navScroll button{white-space:nowrap;padding-inline:14px}
+ #scoreBar{top:0}
+ #crumb{font-size:.85rem;margin-bottom:8px}
+ .toolbar{gap:8px;align-items:stretch}
+ .toolbar>b{flex:1 1 100%;font-size:1.05rem;line-height:1.5}
+ .toolbar>span:empty{display:none}
+ .toolbar button{flex:1 1 calc(50% - 4px);min-width:0;padding-inline:10px;white-space:normal;text-align:center}
+ .toolbar select,.toolbar input[type=file]{flex:1 1 calc(50% - 4px);min-width:0}
+ .toolbar input[type=search]{flex:1 1 100%}
+ .toolbar label{flex:1 1 calc(50% - 4px);min-width:0}
+ #pageInfo{flex:1 1 100%;text-align:center;order:3}
+ .filters>*{flex:1 1 calc(50% - 4px);min-width:0}
+ .actions button,.dynActions button{flex:1 1 calc(50% - 4px);min-width:0;white-space:normal}
+ summary{flex-wrap:wrap}
+ #loginLogos .ministryLogo{justify-content:center}
+ #loginLogos .ministryLogo img{max-width:min(72vw,320px);max-height:72px}
+}
+@media(max-width:360px){
+ .ministryLogo img{max-width:26vw;max-height:46px}
+ header h1{font-size:.92rem}
+ .navUser button{padding-inline:8px}
+}
+@media print{#mainNav{display:none!important}}
 </style>
 </head>
 <body>
 <a class="skipLink" href="#mainContent">تخطَّ إلى المحتوى الرئيسي</a>
 <header>
-<div class="hdrIn"><div>
+<div class="hdrIn"><div class="hdrTitle">
 <h1 id="formTitle">📋 استمارة زيارة أخصائي الأنظمة المدرسية</h1>
 <p>مُعدَّة وفق بطاقة وصف وظيفة أخصائي الأنظمة المدرسية الصادرة عن وزارة التربية والتعليم - سلطنة عُمان. تُحسب النتيجة تلقائيًا، وتُحفظ الزيارات في قاعدة بيانات المشرفين؛ المدير يرى كل الزيارات، وكل مشرف يرى زياراته فقط.</p>
 </div>
 <div class="topTools no-print" role="toolbar" aria-label="أدوات العرض والوصول">
-<button type="button" id="a11yBtn" aria-expanded="false" aria-controls="a11yPanel" title="أدوات الوصول: حجم الخط والتباين">♿ الوصول</button>
-<button type="button" id="fsBtn" title="ملء الشاشة" aria-label="تفعيل ملء الشاشة">⛶ ملء الشاشة</button>
+<button type="button" id="a11yBtn" aria-expanded="false" aria-controls="a11yPanel" aria-label="أدوات الوصول: حجم الخط والتباين" title="أدوات الوصول: حجم الخط والتباين">♿<span class="toolLbl"> الوصول</span></button>
+<button type="button" id="fsBtn" title="ملء الشاشة" aria-label="تفعيل ملء الشاشة">⛶<span class="toolLbl"> ملء الشاشة</span></button>
 </div></div>
 <div id="a11yPanel" class="hidden no-print" role="region" aria-label="إعدادات الوصول">
 <b>إعدادات الوصول:</b>
@@ -379,9 +432,9 @@ td button,td .btn{white-space:nowrap}
 
 <!-- التطبيق -->
 <section id="appView" class="hidden">
-<nav class="toolbar no-print" id="mainNav" aria-label="التنقل الرئيسي">
-<span id="userInfo" class="muted" style="font-weight:700"></span><button type="button" id="editNameBtn" class="ghost" title="تعديل الاسم الظاهر في النظام" onclick="showNameModal()">✏️ اسمي</button>
-<span style="flex:1"></span>
+<nav class="no-print" id="mainNav" aria-label="التنقل الرئيسي">
+<div class="navUser"><span id="userInfo" class="muted" style="font-weight:700"></span><button type="button" id="editNameBtn" class="ghost" title="تعديل الاسم الظاهر في النظام" aria-label="تعديل الاسم الظاهر في النظام" onclick="showNameModal()">✏️<span class="toolLbl"> اسمي</span></button><span style="flex:1"></span><button type="button" id="themeBtn" class="ghost" title="الوضع الليلي/النهاري" aria-label="تبديل الوضع الليلي والنهاري">🌙</button><button type="button" id="signOutBtn" class="ghost">🚪 <span class="toolLbl">تسجيل </span>الخروج</button></div>
+<div class="navScroll">
 <button type="button" id="navDashboard" class="secondary">📊 لوحة المؤشرات</button>
 <button type="button" id="navRegistry" class="secondary">🗂️ سجل الزيارات</button>
 <button type="button" id="navPlan" class="secondary" style="position:relative">📅 خطة الزيارات<span id="planBadge" class="navBadge hidden"></span></button>
@@ -391,8 +444,7 @@ td button,td .btn{white-space:nowrap}
 <button type="button" id="navReference" class="secondary hidden">🏫 البيانات الأساسية</button>
 <button type="button" id="navActivity" class="secondary">🧾 سجل النشاط</button>
 <button type="button" id="navAdmin" class="hidden">🛠️ لوحة تحكم الأدمن</button>
-<button type="button" id="themeBtn" class="ghost" title="الوضع الليلي/النهاري">🌙</button>
-<button type="button" id="signOutBtn" class="ghost">🚪 تسجيل الخروج</button>
+</div>
 </nav>
 <div id="crumb" class="no-print" aria-label="مسار التنقل"><span>الرئيسية</span><span aria-hidden="true">‹</span><b id="crumbNow">سجل الزيارات</b></div>
 
@@ -707,7 +759,7 @@ const REASON_CATS=["نقص أجهزة/بنية","ضعف شبكة/إنترنت","
 function needsReason(kind,val){ return (kind==="duty"&&(val==="جزئيًا"||val==="لا"))||(kind==="check"&&val==="لا"); }
 function reasonText(r){ if(!r) return ""; return [r.cat,r.text].filter(x=>String(x||"").trim()).join(" — "); }
 function itemReason(data,si,ii){ return data?.item_reasons?.[si+"_"+ii]||null; }
-const APP_VERSION="2026.12.21-21";
+const APP_VERSION="2026.12.21-22";
 const DEFAULT_SECTIONS=JSON.parse(JSON.stringify(SECTIONS));
 const DEFAULT_PRIVATE_SECTIONS=JSON.parse(JSON.stringify(PRIVATE_SECTIONS));
 let currentVisitType="specialist";
@@ -4514,7 +4566,7 @@ window.logosFooterHtml=function(){ const f=logoRow("footer",true);
 function ensureLogoContainers(){
   const hdr=document.querySelector("header .hdrIn");
   if(hdr&&!$("siteLogos")){ const d=document.createElement("div"); d.id="siteLogos"; d.className="no-print";
-    d.style.cssText="max-width:1720px;margin:0 auto 8px"; hdr.parentNode.insertBefore(d,hdr); }
+    hdr.insertBefore(d,hdr.firstChild); }
   const login=$("loginView");
   if(login&&!$("loginLogos")){ const d=document.createElement("div"); d.id="loginLogos"; d.style.marginBottom="10px";
     login.insertBefore(d,login.firstChild); }
@@ -4875,6 +4927,7 @@ window.showPostSaveOptions=function(v,isNew){
 
 /* ===== مستجدات النظام والتحديث التلقائي ===== */
 const CHANGELOG={
+ "2026.12.21-22":["إصلاح تناسق أبعاد الجوال: ترويسة مدمجة في صف واحد (شعار الوزارة يمينًا والعنوان بجانبه وأزرار وصول أيقونية)، قائمة تنقل تنزلق مع تدرج تلاشي دون قص، وعناوين أقسام وأزرار إجراءات بشبكة متناسقة."],
  "2026.12.21-21":["إرسال آلي لاستمارة الزيارة PDF بالبريد للأخصائي بعد انتهاء فترة السماحية: يُحفظ PDF عند كل حفظ/تعديل، ويرسله الخادم المجدول بعد القفل. يحتاج إعداد Resend وEdge Function وملف step18 مرة واحدة من الأدمن."],
  "2026.12.21-20":["شعار الوزارة بالترويسة الرسمية في الجهة اليمنى من ترويسة الموقع وشاشة الدخول بحجم متناسب مع الشاشة، قابل للتعطيل وتغيير الحجم من إدارة الشعارات."],
  "2026.12.21-19":["تنسيق أبعاد الموقع والاستمارات لجميع الشاشات: جوال ولوحي ومكتبي، عمودي وأفقي، دون تمرير أفقي للصفحة، وقائمة تنقل تنزلق على الجوال، وجداول تتمرر داخلها فقط مع عمود أول مثبّت."],
