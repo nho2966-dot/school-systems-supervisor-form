@@ -213,6 +213,117 @@ input.valid{border-color:#1a7f64!important}
 .secReportList label{display:flex;gap:9px;align-items:center;padding:9px 10px;border:1px solid var(--border);border-radius:10px;margin-bottom:7px;cursor:pointer;font-weight:600}
 .secReportList input{width:20px;height:20px;flex:0 0 auto}
 @media print{.dynCard{break-inside:avoid;border-color:#999}.dynCardTools,.dynActions,.chipAdd,#sectionNav{display:none!important}.seg button{border:1px solid #999}.seg button[aria-pressed="true"]{background:#ddd;color:#000}}
+
+/* ===== responsive-all-screens: تجاوب جميع الشاشات ===== */
+html{-webkit-text-size-adjust:100%}
+body{overflow-x:clip;padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+img,canvas,video,svg{max-width:100%}
+.card,details,td,th,.dynCard,.modalBox{overflow-wrap:break-word}
+pre,code{overflow-x:auto;max-width:100%}
+header{padding-top:calc(14px + env(safe-area-inset-top));padding-inline:max(clamp(12px,2.4vw,38px),env(safe-area-inset-left),env(safe-area-inset-right))}
+header h1{font-size:clamp(1.05rem,1rem + 1.2vw,1.5rem);line-height:1.45}
+main{padding-inline:max(clamp(10px,2.4vw,38px),env(safe-area-inset-left),env(safe-area-inset-right))}
+.statGrid{grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr))}
+.stat b{font-size:clamp(1.35rem,1.1rem + 1.4vw,1.9rem)}
+.themeGrid{grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr))}
+.twoCol{grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))}
+.row input,.row select,.row textarea,.combo,.stepper{flex-basis:min(220px,100%);min-width:0}
+.row label{min-width:0}
+.filters select,.filters input,.toolbar select,.toolbar input{min-width:0;max-width:100%}
+.filters>*{flex:1 1 170px}.filters label{display:flex;align-items:center;gap:6px}.filters label input{flex:1 1 auto}
+.toolbar>*{min-width:0}
+.logoRow{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.logoRow img{height:auto;object-fit:contain}
+div[style*="overflow-x:auto"],div[style*="overflow-x: auto"]{overflow-x:auto!important;max-width:100%;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;border-radius:8px}
+div[style*="overflow-x:auto"] table,div[style*="overflow-x: auto"] table{min-width:640px}
+table th:first-child,table td:first-child{position:sticky;inset-inline-start:0;background:var(--card);z-index:1;box-shadow:-6px 0 8px -6px rgba(0,0,0,.25)}
+table thead th:first-child{z-index:3}
+td button,td .btn{white-space:nowrap}
+.modalOverlay{padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.modalBox{width:min(560px,100%);max-height:calc(100dvh - 24px);overscroll-behavior:contain}
+.comboList{max-height:min(320px,55dvh);width:min(100%,calc(100vw - 24px))}
+.toast{bottom:calc(22px + env(safe-area-inset-bottom));max-width:min(92vw,560px)}
+#sectionNav{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px;scrollbar-width:thin}
+#sectionNav button{flex:0 0 auto;white-space:nowrap}
+@media(pointer:coarse){
+ .seg button,.chipBtn,#sectionNav button,.dynCardTools button,.secPrintBtn,.refRetry{min-height:44px}
+ .chipItem button{min-width:36px;min-height:36px}
+ summary{min-height:52px}
+}
+@media(max-width:1024px){
+ #scoreBar{top:0}
+ .barRow span{flex-basis:44%}
+}
+@media(min-width:761px) and (max-width:1249px){
+ main{padding-inline:clamp(14px,3vw,30px)}
+ .statGrid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+ #mainNav button{padding-inline:12px}
+}
+@media(max-width:760px){
+ header{padding-block:10px}header p{display:none}
+ .topTools button{padding-inline:12px}
+ #mainNav{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;padding:8px;scrollbar-width:none;scroll-snap-type:x proximity}
+ #mainNav::-webkit-scrollbar{display:none}
+ #mainNav>*{flex:0 0 auto;scroll-snap-align:start}
+ #mainNav button{flex:0 0 auto;white-space:nowrap;padding-inline:14px}
+ #userInfo{max-width:44vw}.userInfoName,.userInfoRole{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #scoreBar{top:68px;font-size:.85rem;padding:8px 10px;gap:4px 12px}
+ .card{padding:13px}summary{padding-inline:12px}
+ .row,.sigRow,.recRow{padding-inline:12px}
+ .row label{flex-basis:100%}
+ .row input,.row select,.row textarea,.combo,.stepper{flex-basis:100%}
+ input,select,textarea{font-size:max(16px,1em)}
+ .toolbar button{flex:1 1 44%}
+ .toolbar input[type=search]{flex-basis:100%}
+ .filters>*{flex:1 1 44%}
+ .statGrid{grid-template-columns:repeat(2,1fr);gap:8px}
+ .stat{padding:12px 8px}
+ .dynCard{margin-inline:10px;padding:11px}
+ .dynActions,.dynSummary{margin-inline:10px;padding-inline:0}
+ .dynActions button{flex:1 1 44%}
+ .seg{display:flex;width:100%}.seg button{flex:1 1 auto;padding-inline:10px}
+ .chipAdd input{flex-basis:min(220px,100%)}
+ .actions button{flex:1 1 44%}
+ .login{margin-top:18px}
+ canvas.sig{height:110px}
+ .barRow{flex-wrap:wrap}.barRow span{flex-basis:100%}
+}
+@media(max-width:430px){
+ main{padding-inline:max(8px,env(safe-area-inset-left),env(safe-area-inset-right));margin-top:10px}
+ .statGrid{gap:7px}.stat span{font-size:.78rem}
+ .filters>*{flex-basis:100%}
+ .toolbar button{flex-basis:44%;padding-inline:10px}
+ #a11yPanel button{flex:1 1 30%}
+ .modalBox{padding:16px 14px;border-radius:14px}
+ .dynCardTools button{flex:1 1 30%}
+}
+@media(max-width:360px){
+ .statGrid{grid-template-columns:1fr 1fr}
+ .actions button,.dynActions button{flex-basis:100%}
+ header h1{font-size:1rem}
+ .topTools{width:100%}.topTools button{flex:1 1 44%}
+}
+@media(max-height:500px) and (orientation:landscape){
+ header{padding-block:8px}header p{display:none}
+ #mainNav{position:static}
+ #scoreBar{position:static}
+ .modalBox{max-height:calc(100dvh - 16px)}
+ .comboList{max-height:46dvh}
+}
+@media(min-width:1600px){
+ main{max-width:1720px}
+ .statGrid{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+}
+@media print{
+ @page{size:A4;margin:12mm 10mm}
+ body{padding:0;overflow:visible}
+ main{max-width:none;padding:0;margin:0}
+ div[style*="overflow-x:auto"],div[style*="overflow-x: auto"]{overflow:visible!important}
+ div[style*="overflow-x:auto"] table,div[style*="overflow-x: auto"] table{min-width:0}
+ table th:first-child,table td:first-child{position:static;box-shadow:none}
+ .statGrid{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+ #scoreBar{position:static}
+}
 </style>
 </head>
 <body>
@@ -587,7 +698,7 @@ const REASON_CATS=["نقص أجهزة/بنية","ضعف شبكة/إنترنت","
 function needsReason(kind,val){ return (kind==="duty"&&(val==="جزئيًا"||val==="لا"))||(kind==="check"&&val==="لا"); }
 function reasonText(r){ if(!r) return ""; return [r.cat,r.text].filter(x=>String(x||"").trim()).join(" — "); }
 function itemReason(data,si,ii){ return data?.item_reasons?.[si+"_"+ii]||null; }
-const APP_VERSION="2026.12.21-18";
+const APP_VERSION="2026.12.21-19";
 const DEFAULT_SECTIONS=JSON.parse(JSON.stringify(SECTIONS));
 const DEFAULT_PRIVATE_SECTIONS=JSON.parse(JSON.stringify(PRIVATE_SECTIONS));
 let currentVisitType="specialist";
@@ -4682,6 +4793,7 @@ window.showPostSaveOptions=function(v,isNew){
 
 /* ===== مستجدات النظام والتحديث التلقائي ===== */
 const CHANGELOG={
+ "2026.12.21-19":["تنسيق أبعاد الموقع والاستمارات لجميع الشاشات: جوال ولوحي ومكتبي، عمودي وأفقي، دون تمرير أفقي للصفحة، وقائمة تنقل تنزلق على الجوال، وجداول تتمرر داخلها فقط مع عمود أول مثبّت."],
  "2026.12.21-18":["فرز المدارس بالولاية والتصنيف (حكومية/خاصة/الكل) معًا من أعلى قسم بيانات المدرسة، ومؤشر عدد يعكس المفلتر بدقة، وفرز الأخصائيين تبعًا لذلك في الاستمارة وخطة الزيارات وإدارة البيانات الأساسية."],
  "2026.12.21-17":["تنظيم الحقول ديناميكيًا: بطاقات انتداب قابلة للإضافة والحذف والنسخ بدل 9 حقول مكررة، وشرائح لبرامج التوعية والشواهد، وبطاقات مرتبة لخطة المتابعة.",
   "ملف أخصائي دائم: بيانات الأخصائي الشخصية وبطاقات انتدابه تُعبأ تلقائيًا عند اختياره في زيارة جديدة وتُحدّث عند الحفظ لتظهر في المرة التالية.",
