@@ -102,10 +102,14 @@ canvas.sig{width:100%;max-width:420px;height:130px;border:1px dashed var(--borde
 <button type="button" id="navSupervisors" class="secondary hidden">👥 إدارة المشرفين</button>
 <button type="button" id="navReference" class="secondary hidden">🏫 البيانات الأساسية</button>
 <button type="button" id="navActivity" class="secondary">🧾 سجل النشاط</button>
+<button type="button" id="navAdmin" class="hidden">🛠️ لوحة تحكم الأدمن</button>
 <button type="button" id="themeBtn" class="ghost" title="الوضع الليلي/النهاري">🌙</button>
 <button type="button" id="signOutBtn" class="ghost">تسجيل الخروج</button>
 </div>
 
+<div id="appBanner" class="alerts hidden no-print" style="margin:10px 0"></div>
+<!-- لوحة تحكم الأدمن -->
+<div id="adminView" class="hidden"><div class="card"><h3>🛠️ لوحة تحكم الأدمن</h3><div id="adminTabs" class="toolbar no-print"></div><div id="adminContent"></div></div></div>
 <!-- لوحة المؤشرات -->
 <div id="dashboardView" class="hidden">
 <div class="toolbar no-print"><b>📊 لوحة المؤشرات</b><span style="flex:1"></span>
@@ -280,7 +284,7 @@ const SUPABASE_URL = "https://krfpzytyjxwyaulplrrx.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_pJr1HECFr14vHkqCXoeDEg_zn4fr4LJ";
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
-const SECTIONS = [
+let SECTIONS = [
 ["بيانات الزيارة",[["العام الدراسي","text"],["رقم الزيارة","number"],["تاريخ الزيارة","date"],["اسم المشرف القائم بالزيارة","text"]]],
 ["البيانات الأساسية للمدرسة",[["اسم المدرسة","text"],["رمز المدرسة","text"],["جنس الطلبة","text"],["ولاية المدرسة","text"]]],
 ["بيانات أخصائي الأنظمة المدرسية",[["اسم أخصائي الأنظمة المدرسية","text"],["الرقم الوظيفي","text"],["المؤهل العلمي والتخصص","text"],["سنوات الخبرة في مجال العمل","number"],["سنة التعيين","text"],["الحالة الصحية للأخصائي","text"],["هل سبق انتداب الأخصائي؟","yesno"]]],
@@ -305,7 +309,7 @@ const HEALTH_DETAILS = {
   "ضعيفة":["مرض مزمن","عجز جزئي","تحت علاج","يحتاج تخفيف أعباء","توصية طبية بالإعفاء من بعض المهام","أخرى"],
   "إجازة مرضية":["إجازة قصيرة","إجازة طويلة","إجازات متكررة","إجازة أمومة","أخرى"]
 };
-const WILAYATS = ["الرستاق","العوابي","نخل","وادي المعاول","بركاء","المصنعة"]; // محافظة جنوب الباطنة فقط
+let WILAYATS = ["الرستاق","العوابي","نخل","وادي المعاول","بركاء","المصنعة"]; // محافظة جنوب الباطنة فقط (قابلة لتحرير الأدمن)
 const QUALIFICATIONS = ["","دبلوم عام","دبلوم","بكالوريوس","ماجستير","دكتوراه","أخرى"];
 const SPECIALIZATIONS = ["","تقنية المعلومات","علوم الحاسب","نظم المعلومات","هندسة الحاسب","تكنولوجيا التعليم","إدارة أعمال","تربية","أخرى"];
 const NOTE_TEMPLATES = {
@@ -317,6 +321,17 @@ const NOTE_TEMPLATES = {
 const PRINCIPAL_SECTIONS = new Set([4,8,9]); // الالتزام المهني والسلوكي، المشاركة المؤسسية، الجدول المدرسي
 const PRINCIPAL_ITEMS = new Set(["5_0","5_2","6_4","8_6"]);
 const PRINCIPAL_BADGE = '<span class="badge">👤 يُسأل عنه مدير المدرسة</span>';
+const APP_VERSION="2026.12.21-4";
+const DEFAULT_SECTIONS=JSON.parse(JSON.stringify(SECTIONS));
+const DEFAULT_CONFIG={sections:null,
+ settings:{graceDays:5,unlockHours:24,thresholds:{excellent:90,veryGood:80,good:70,acceptable:60},
+  features:{attachments:true,signature:true,specialistEmail:true,sharePdf:true},
+  announcement:"",maintenance:false,maintenanceMsg:"النظام في صيانة مؤقتة، حاول لاحقًا."},
+ appearance:{font:"Tahoma",primary:"#0b3d5c",accent:"#1a7f64",bg:"#f4f6f8",fontSize:16,density:"normal",showHeader:true,darkDefault:false},
+ required:{"f_0_0":true,"f_0_2":true,"f_0_3":true,"f_1_0":true,"f_1_3":true,"f_2_0":true,"f_2_1":true},
+ lists:{wilayats:null,awarenessPrograms:[],noteTemplates:null}};
+let APP_CONFIG=JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+let CONFIG_VERSION=0, trashVisits=[];
 let currentUser = null, currentProfile = null, visits = [], referenceRecords = [];
 let currentVisit = null; // {id, created_at, supervisor_id} أو null لزيارة جديدة
 let readOnly = false, importRows = [];
@@ -341,7 +356,10 @@ function optionsHtml(list, placeholder){
 }
 function fieldHtml(si, ii, label, type){
   const id = "f_"+si+"_"+ii, key = si+"_"+ii;
-  const badge = (PRINCIPAL_ITEMS.has(key)||(PRINCIPAL_SECTIONS.has(si)&&(type==="duty"||type==="check"))) ? PRINCIPAL_BADGE : "";
+  const opts=(SECTIONS[si]?.[1]?.[ii]||[])[2]||{};
+  const isPrincipal = opts.principal!==undefined ? opts.principal
+    : (PRINCIPAL_ITEMS.has(key)||(PRINCIPAL_SECTIONS.has(si)&&(type==="duty"||type==="check")));
+  const badge = isPrincipal ? PRINCIPAL_BADGE : "";
   const wrap = inner => `<div class="row" id="row_${key}"><label for="${id}">${esc(label)}${badge}</label>${inner}</div>`;
   if(key==="0_0"){ // العام الدراسي
     const y = new Date().getFullYear(); const years=[];
@@ -382,7 +400,7 @@ function buildForm(){
   let html = "";
   SECTIONS.forEach((sec,si)=>{
     html += `<details open data-sec="${si}"><summary data-base="${esc(sec[0])}">${esc(sec[0])}</summary>`;
-    sec[1].forEach((it,ii)=>{ html += fieldHtml(si,ii,it[0],it[1]);
+    sec[1].forEach((it,ii)=>{ if(it[2]?.disabled) return; html += fieldHtml(si,ii,it[0],it[1]);
       if(si===2&&ii===0) html += `<div class="row"><label for="specialistEmail">البريد الإلكتروني للأخصائي (اختياري، لإرسال نتيجة الزيارة)</label><input id="specialistEmail" type="email" dir="ltr" placeholder="specialist@example.com"></div>`; });
     if(si>=4) html += `<div class="row"><label for="evidence_${si}">الأدلة والشواهد — ${esc(sec[0])}</label><textarea id="evidence_${si}" data-evidence="${si}" placeholder="اذكر الشواهد والأدلة الداعمة، خصوصًا عند ضعف هذا المحور"></textarea></div>`;
     html += `</details>`;
@@ -422,7 +440,7 @@ function score(){
   document.querySelectorAll("select.scored").forEach(sel=>{ const p=pts(sel.dataset.kind,sel.value); if(p!==null){tot+=p;cnt++;} });
   const max=cnt*2, pct=max?tot/max*100:0;
   let rating="لا توجد بيانات كافية";
-  if(cnt>0) rating = pct>=90?"ممتاز":pct>=80?"جيد جدًا":pct>=70?"جيد":pct>=60?"مقبول":"ضعيف";
+  const th=APP_CONFIG.settings.thresholds; if(cnt>0) rating = pct>=th.excellent?"ممتاز":pct>=th.veryGood?"جيد جدًا":pct>=th.good?"جيد":pct>=th.acceptable?"مقبول":"ضعيف";
   return {tot,max,pct:Math.round(pct*10)/10,rating,cnt};
 }
 function recalc(){
@@ -532,7 +550,8 @@ async function loadReference(){
   if(error){ console.error(error); return; }
   referenceRecords=data||[];
   const schools=referenceRecords.filter(r=>r.kind==="school");
-  const specs=referenceRecords.filter(r=>r.kind==="specialist");
+  const specs=referenceRecords.filter(r=>r.kind==="specialist"&&r.data.active!==false);
+  schools=schools.filter(r=>r.data.active!==false);
   $("schoolList").innerHTML=schools.map(r=>`<option value="${esc(r.data.school_name||r.external_key)}">`).join("");
   $("specialistList").innerHTML=specs.map(r=>`<option value="${esc(r.data.specialist_name||r.external_key)}">`).join("");
 }
@@ -666,6 +685,11 @@ async function onImportFile(e){
   }catch(err){ $("importStatus").textContent="تعذّرت قراءة الملف: "+err.message; }
 }
 async function saveImport(){
+  const dupMsgs=[];
+  importRows=importRows.filter(d=>{
+    const dup=(d.specialist_name&&referenceDuplicate("specialist",d))||(d.school_name&&referenceDuplicate("school",d));
+    if(dup){ dupMsgs.push(dup); return false; } return true; });
+  if(dupMsgs.length) toast("⚠️ استُبعد "+dupMsgs.length+" سجلًا مكررًا: "+dupMsgs.slice(0,3).join("؛ "),true);
   const records=[];
   importRows.forEach(d=>{
     if(d.school_name) records.push({kind:"school",external_key:d.school_code||d.school_name,data:d});
@@ -800,6 +824,8 @@ async function afterLogin(user){
   if(profile && !profile.is_active) $("userInfo").textContent+=" — ⚠️ حسابك غير مفعّل بعد، تواصل مع مدير النظام";
   $("loginView").classList.add("hidden"); $("appView").classList.remove("hidden");
   show("registryView");
+  await loadAppConfig();
+  if(APP_CONFIG.settings.maintenance&&!isAdmin){ document.body.innerHTML='<div style="padding:40px;text-align:center;font-family:Tahoma"><h2>🛠️ وضع الصيانة</h2><p>'+esc(APP_CONFIG.settings.maintenanceMsg)+'</p></div>'; return; }
   await Promise.all([loadVisits(),loadReference()]);
 }
 function afterLogout(){
@@ -856,12 +882,12 @@ function deadlineInfo(v){
   const unlock=v.unlock_until?new Date(v.unlock_until).getTime():0;
   if(unlock>Date.now()) return {locked:false,mine,text:"مفتوحة استثنائيًا حتى "+fmtDateTime(v.unlock_until)};
   if(visitStatus(v)==="approved") return {locked:true,mine,text:"معتمدة ومقفلة"+(v.approved_at?" ("+fmtDateTime(v.approved_at)+")":"")};
-  const ms=new Date(v.created_at).getTime()+5*86400000-Date.now();
-  if(ms<=0) return {locked:true,mine,text:"مقفلة (انتهت مهلة 5 أيام)"};
-  const d=Math.floor(ms/86400000),h=Math.floor(ms%86400000/3600000);
-  return {locked:false,mine,text:"متبقٍ للتعديل/الحذف: "+(d?d+" يوم و":"")+h+" ساعة"};
+  const ms=new Date(v.created_at).getTime()+APP_CONFIG.settings.graceDays*86400000-Date.now();
+  if(ms<=0) return {locked:true,mine,text:"مقفلة (انتهت مهلة "+APP_CONFIG.settings.graceDays+" أيام)"};
+  const d=Math.floor(ms/86400000),h=Math.floor(ms%86400000/3600000),mn=Math.floor(ms%3600000/60000);
+  return {locked:false,mine,warn:ms<86400000,text:"⏳ متبقٍ للتعديل/الحذف: "+(d?d+" يوم و":"")+h+" ساعة و"+mn+" دقيقة"};
 }
-function show(view){ ["registryView","importView","formView","supervisorsView","dashboardView","referenceView","activityView","reportView"].forEach(v=>{const el=$(v); if(el) el.classList.toggle("hidden",v!==view);}); window.scrollTo({top:0}); }
+function show(view){ ["registryView","importView","formView","supervisorsView","dashboardView","referenceView","activityView","reportView","adminView"].forEach(v=>{const el=$(v); if(el) el.classList.toggle("hidden",v!==view);}); window.scrollTo({top:0}); }
 
 /* ---- أقسام الاستمارة الإضافية ---- */
 function recRowHtml(r,i){ r=r||{};
@@ -994,7 +1020,7 @@ function saveDraft(){ if(!currentUser||readOnly) return;
 function clearDraft(){ try{ localStorage.removeItem(draftKey()); }catch(_){} formDirty=false; }
 window.addEventListener("beforeunload",e=>{ if(formDirty&&!$("formView").classList.contains("hidden")){ e.preventDefault(); e.returnValue=""; } });
 
-function newVisit(templateData){
+function newVisit(templateData){ useStructure(APP_CONFIG.sections);
   currentVisit=null; pendingFiles=[];
   document.querySelectorAll("#formFields input,#formFields select,#formFields textarea").forEach(el=>el.value="");
   renderRecs([]); sigData={sig1:"",sig2:""}; currentAttachments=[];
@@ -1016,7 +1042,7 @@ function newVisit(templateData){
 function copyAsTemplate(v){ const d=JSON.parse(JSON.stringify(migrateFormData(v.form_data||{})));
   d.signatures={sig1:"",sig2:""}; d.attachments=[]; d.sig1date=""; d.sig2date=""; d.f_0_1="";
   newVisit(d); toast("نُسخت الزيارة كقالب لزيارة جديدة."); }
-function openVisit(v){ currentVisit=v; pendingFiles=[]; applyForm(v.form_data);
+function openVisit(v){ currentVisit=v; pendingFiles=[]; useStructure(v.form_data?._sections||APP_CONFIG.sections); applyForm(v.form_data);
   const info=deadlineInfo(v),editable=!info.locked&&info.mine;
   $("visitMeta").textContent="تاريخ أول حفظ: "+fmtDateTime(v.created_at)+" — "+info.text+" — الحالة: "+({draft:"مسودة",submitted:"مقدّمة",approved:"معتمدة"}[visitStatus(v)]||visitStatus(v))
     +(v.admin_comment?" — تعليق المدير: "+v.admin_comment:"")+(info.mine?"":" — زيارة مشرف آخر (قراءة فقط)");
@@ -1030,7 +1056,8 @@ function updateFormButtons(){
   $("unapproveBtn").classList.toggle("hidden",!(isAdminUser()&&v&&visitStatus(v)==="approved"));
   $("unlockReqBtn").classList.toggle("hidden",!(v&&info.locked&&info.mine));
   $("emailBtn").classList.toggle("hidden",!v);
-  $("sharePdfBtn").classList.toggle("hidden",!v);
+  $("sharePdfBtn").classList.toggle("hidden",!(v&&APP_CONFIG.settings.features.sharePdf));
+  $("emailBtn").classList.toggle("hidden",!(v&&APP_CONFIG.settings.features.specialistEmail));
   $("copySummaryBtn").classList.toggle("hidden",!v);
   $("copyTemplateBtn").classList.toggle("hidden",!v);
   $("deleteVisitBtn").classList.toggle("hidden",!(v&&(isAdminUser()||(!info.locked&&info.mine))));
@@ -1181,6 +1208,8 @@ function renderReferenceAdmin(){ const body=$("refBody"); if(!body) return;
 async function editReference(id){ const r=referenceRecords.find(x=>x.id===id); if(!r) return;
   const txt=prompt("عدّل بيانات السجل (JSON):",JSON.stringify(r.data,null,1)); if(txt===null) return;
   let data; try{ data=JSON.parse(txt); }catch(_){ toast("صيغة JSON غير صحيحة.",true); return; }
+  const dup=referenceDuplicate(r.kind,data,id);
+  if(dup){ toast("سجل مكرر: "+dup,true); return; }
   const {error}=await sb.from("reference_records").update({data,updated_at:new Date().toISOString()}).eq("id",id);
   if(error){ toast("تعذّر التعديل: "+error.message,true); return; }
   toast("حُدّث السجل ✓"); logActivity("reference_update",{id}); await loadReference(); }
@@ -1201,7 +1230,7 @@ async function loadVisits(){
   $("registryStatus").textContent="جارٍ التحميل...";
   const {data,error}=await sb.from("visits").select("*").order("created_at",{ascending:false}).limit(1000);
   if(error){ $("registryStatus").textContent="تعذّر تحميل الزيارات: "+error.message; return; }
-  visits=data||[];
+  visits=(data||[]).filter(v=>!v.deleted_at); trashVisits=(data||[]).filter(v=>v.deleted_at);
   try{ const {data:pr}=await sb.from("profiles").select("*").order("created_at"); profilesAll=pr||[]; }catch(_){}
   await loadActivityData();
   populateFilters(); renderVisits(); renderDashboard();
@@ -1256,7 +1285,7 @@ function renderVisits(){
     return `<tr><td>${esc(v.school_name||"—")}</td><td>${esc(v.specialist_name||"—")}</td>
      <td>${esc(v.form_data?.f_0_1||"—")}</td>
      <td>${esc(v.visit_date||"—")}</td><td>${esc(v.rating||"—")}${v.percentage!=null?" ("+v.percentage+"%)":""}</td>
-     <td>${fmtDateTime(v.created_at)}</td><td>${esc(info.text)}<br><span class="muted">${({draft:"مسودة",submitted:"مقدّمة",approved:"معتمدة ✓"}[visitStatus(v)]||"")}</span></td>
+     <td>${fmtDateTime(v.created_at)}</td><td${info.warn?' style="color:#b45309;font-weight:700"':""}>${esc(info.text)}<br><span class="muted">${({draft:"مسودة",submitted:"مقدّمة",approved:"معتمدة ✓"}[visitStatus(v)]||"")}</span></td>
      <td>${esc(lastOpText(v.id))}</td>
      <td class="no-print"><div style="display:flex;gap:5px;flex-wrap:wrap">
       <button type="button" class="secondary" data-open="${v.id}">${editable?"فتح/تعديل":"فتح"}</button>
@@ -1285,10 +1314,10 @@ async function deleteVisit(id){
   if(!confirm(msg)) return;
   const snapshot={visit_id:id,school:v.school_name||"",specialist:v.specialist_name||"",visit_date:v.visit_date||"",visit_number:v.form_data?.f_0_1||"",owner_id:v.supervisor_id};
   await createVisitNotification("visit_delete",snapshot);
-  const {error}=await sb.from("visits").delete().eq("id",id);
+  const {error}=await sb.from("visits").update({deleted_at:new Date().toISOString(),deleted_by:currentUser.id}).eq("id",id);
   if(error){ toast("تعذّر الحذف: "+error.message+" (تأكد من تشغيل step13-visit-updates.sql)",true); return; }
   await logActivity("visit_delete",snapshot);
-  toast("حُذفت الزيارة ✓ وسُجّل الإشعار في النظام.");
+  toast("نُقلت الزيارة إلى سلة المحذوفات ✓ وسُجّل الإشعار في النظام.");
   if(currentVisit?.id===id){ currentVisit=null; show("registryView"); }
   await loadVisits();
   offerEmailNotification("حذف",snapshot);
@@ -1305,17 +1334,17 @@ async function unapproveVisit(v){ if(!v||!isAdminUser()||visitStatus(v)!=="appro
   const unlockActive=v.unlock_until&&new Date(v.unlock_until).getTime()>Date.now();
   const grantUnlock=expired&&!unlockActive;
   const reason=prompt("↩️ تأكيد إلغاء اعتماد الزيارة\n\nالمدرسة: "+(v.school_name||"")+"\nالأخصائي: "+(v.specialist_name||"")+"\nتاريخ الزيارة: "+(v.visit_date||"")+"\n\nستعود الزيارة غير معتمدة ويُزال قفل الاعتماد، ويمكن إعادة اعتمادها لاحقًا."
-    +(grantUnlock?"\nانتهت فترة السماحية (5 أيام)، لذا سيُمنح صاحبها فتحًا استثنائيًا 24 ساعة للتعديل.":"\nيستطيع صاحبها تعديلها ضمن فترة السماحية المتبقية.")
+    +(grantUnlock?"\nانتهت فترة السماحية (5 أيام)، لذا سيُمنح صاحبها فتحًا استثنائيًا "+APP_CONFIG.settings.unlockHours+" ساعة للتعديل.":"\nيستطيع صاحبها تعديلها ضمن فترة السماحية المتبقية.")
     +"\n\nسبب إلغاء الاعتماد (اختياري، يصل لصاحب الزيارة):","");
   if(reason===null) return;
   const patch={status:"submitted",approved_by:null,approved_at:null};
-  if(grantUnlock) patch.unlock_until=new Date(Date.now()+24*3600000).toISOString();
+  if(grantUnlock) patch.unlock_until=new Date(Date.now()+APP_CONFIG.settings.unlockHours*3600000).toISOString();
   const {error}=await sb.from("visits").update(patch).eq("id",v.id);
   if(error){ toast("تعذّر إلغاء الاعتماد: "+error.message+" (تأكد من تشغيل step13-visit-updates.sql)",true); return; }
   const snapshot={visit_id:v.id,school:v.school_name||"",specialist:v.specialist_name||"",visit_date:v.visit_date||"",visit_number:v.form_data?.f_0_1||"",owner_id:v.supervisor_id,reason:reason.trim(),unlock_granted:grantUnlock};
   await logActivity("visit_unapprove",snapshot);
   await createVisitNotification("visit_unapprove",snapshot);
-  toast("أُلغي اعتماد الزيارة ✓"+(grantUnlock?" ومُنح صاحبها فتحًا استثنائيًا 24 ساعة للتعديل.":" يستطيع صاحبها تعديلها ضمن فترة السماحية المتبقية."));
+  toast("أُلغي اعتماد الزيارة ✓"+(grantUnlock?" ومُنح صاحبها فتحًا استثنائيًا "+APP_CONFIG.settings.unlockHours+" ساعة للتعديل.":" يستطيع صاحبها تعديلها ضمن فترة السماحية المتبقية."));
   await loadVisits(); if(currentVisit?.id===v.id) openVisit(visits.find(x=>x.id===v.id));
   offerEmailNotification("إلغاء اعتماد",snapshot); }
 async function requestUnlock(v){ if(!v) return;
@@ -1327,6 +1356,9 @@ async function saveVisit(){
   if(readOnly) return;
   updateVisitNumber();
   const data=collectForm(),s=score();
+  data._sections=JSON.parse(JSON.stringify(SECTIONS));
+  const missing=requiredMissing(data);
+  if(missing.length){ toast("حقول إلزامية ناقصة: "+missing.join("، "),true); return; }
   if(!data.f_1_0?.trim()){ toast("أدخل اسم المدرسة قبل الحفظ.",true); return; }
   const row={form_data:data,school_name:data.f_1_0.trim(),specialist_name:(data.f_2_0||"").trim(),
     visit_date:data.f_0_2||null,total_score:s.tot,percentage:s.cnt?s.pct:null,rating:s.rating};
@@ -1488,12 +1520,12 @@ async function loadUnlockRequests(){
   box.innerHTML=unlockRequests.length?unlockRequests.map(r=>{
     const v=visits.find(x=>x.id===r.visit_id),p=profilesAll.find(x=>x.id===r.requested_by);
     return `<div class="row"><span style="flex:1">🔓 ${esc(v?.school_name||"زيارة")} — طلب من ${esc(p?.full_name||p?.email||"")} — السبب: ${esc(r.reason)}</span>
-     <button type="button" class="secondary" onclick="decideUnlock('${r.id}',true)">موافقة (فتح 24 ساعة)</button>
+     <button type="button" class="secondary" onclick="decideUnlock('${r.id}',true)">موافقة (فتح استثنائي)</button>
      <button type="button" class="danger" onclick="decideUnlock('${r.id}',false)">رفض</button></div>`; }).join("")
    :'<p class="muted">لا توجد طلبات فتح بانتظار القرار.</p>';
 }
 async function decideUnlock(id,approve){ const r=unlockRequests.find(x=>x.id===id); if(!r) return;
-  if(approve){ const until=new Date(Date.now()+24*3600000).toISOString();
+  if(approve){ const until=new Date(Date.now()+APP_CONFIG.settings.unlockHours*3600000).toISOString();
     const {error}=await sb.from("visits").update({unlock_until:until,status:"submitted"}).eq("id",r.visit_id);
     if(error){ toast("تعذّر فتح الزيارة: "+error.message,true); return; } }
   const {error}=await sb.from("unlock_requests").update({status:approve?"approved":"rejected",decided_by:currentUser.id,decided_at:new Date().toISOString()}).eq("id",id);
@@ -1521,7 +1553,7 @@ async function afterLogin(user){
   const isAdmin=profile?.role==="admin";
   $("userInfo").textContent=(profile?.full_name||user.email)+" — "+roleName(profile?.role)+(isAdmin?" (يرى كل الزيارات)":profile?.role==="senior"?" (يرى زيارات فريقه)":" (يرى زياراته فقط)");
   if(profile&&!profile.is_active) $("userInfo").textContent+=" — ⚠️ حسابك غير مفعّل بعد، تواصل مع مدير النظام";
-  ["navImport","navSupervisors","navReference"].forEach(id=>$(id).classList.toggle("hidden",!isAdmin));
+  ["navImport","navSupervisors","navReference","navAdmin"].forEach(id=>$(id).classList.toggle("hidden",!isAdmin));
   $("backupBtn").classList.toggle("hidden",!isAdmin);
   $("loginView").classList.add("hidden"); $("appView").classList.remove("hidden");
   show("dashboardView");
@@ -1677,7 +1709,7 @@ function renderVisitHistory(){
 }
 function notificationText(n){
   const d=n.details||{};
-  return "🔔 "+({visit_delete:"حُذفت زيارة",visit_update:"عُدّلت زيارة",visit_approve:"اعتُمدت زيارة",visit_unapprove:"أُلغي اعتماد زيارة"}[n.event_type]||n.event_type)
+  return "🔔 "+({visit_delete:"حُذفت زيارة",visit_update:"عُدّلت زيارة",visit_approve:"اعتُمدت زيارة",visit_unapprove:"أُلغي اعتماد زيارة",visit_restore:"استُعيدت زيارة من السلة",config_update:"حُدّثت إعدادات/بنية النظام"}[n.event_type]||n.event_type)
     +" — "+(n.school_name||d.school||"")+" / "+(n.specialist_name||d.specialist||"")
     +" — بواسطة "+(n.actor_name||"")+" — "+fmtDateTime(n.created_at)+(d.reason?" — السبب: "+d.reason:"");
 }
@@ -1711,7 +1743,7 @@ function offerEmailNotification(kind,snap){
     "المدرسة: "+(snap.school||""),"الأخصائي: "+(snap.specialist||""),
     "رقم الزيارة: "+(snap.visit_number||""),"تاريخ الزيارة: "+(snap.visit_date||""),
     ...(snap.reason?["السبب: "+snap.reason]:[]),
-    ...(snap.unlock_granted?["مُنح صاحب الزيارة فتحًا استثنائيًا 24 ساعة للتعديل."]:[]),
+    ...(snap.unlock_granted?["مُنح صاحب الزيارة فتحًا استثنائيًا "+APP_CONFIG.settings.unlockHours+" ساعة للتعديل."]:[]),
     "رابط الاستمارة: https://nho2966-dot.github.io/school-systems-supervisor-form/"].join("\n");
   logActivity("notification_email",{visit_id:snap.visit_id,kind,to:[...emails]});
   location.href="mailto:"+[...emails].map(encodeURIComponent).join(",")+"?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);
@@ -1812,6 +1844,361 @@ sb.auth.onAuthStateChange((event,session)=>{
 sb.auth.getSession().then(({data})=>{
   if(recoveryMode){ $("loginView").classList.add("hidden"); showPasswordModal(true); return; }
   if(data.session?.user) afterLogin(data.session.user); });
+
+/* ================= لوحة تحكم الأدمن ================= */
+let EDIT_SECTIONS=null, adminTab="structure";
+function useStructure(sections){
+  const target=sections?JSON.parse(JSON.stringify(sections)):JSON.parse(JSON.stringify(DEFAULT_SECTIONS));
+  if(JSON.stringify(target)===JSON.stringify(SECTIONS)) return;
+  SECTIONS=target; buildForm(); renderRecs([]); initSig("sigCanvas1","sig1"); initSig("sigCanvas2","sig2"); drawSigImages();
+}
+function requiredMissing(data){
+  const labels={f_0_0:"العام الدراسي",f_0_2:"تاريخ الزيارة",f_0_3:"اسم المشرف",f_1_0:"اسم المدرسة",f_1_1:"رمز المدرسة",f_1_2:"جنس الطلبة",f_1_3:"ولاية المدرسة",f_2_0:"اسم الأخصائي",f_2_1:"الرقم الوظيفي",f_2_2:"المؤهل والتخصص",f_2_3:"سنوات الخبرة",f_2_4:"سنة التعيين",f_2_5:"الحالة الصحية"};
+  return Object.keys(APP_CONFIG.required||{}).filter(k=>APP_CONFIG.required[k]&&!String(data[k]||"").trim()).map(k=>labels[k]||k);
+}
+function referenceDuplicate(kind,data,excludeId){
+  const norm=v=>String(v||"").trim().toLowerCase();
+  for(const r of referenceRecords){ if(r.id===excludeId||r.kind!==kind) continue;
+    if(kind==="specialist"&&data.employee_number&&norm(r.data.employee_number)===norm(data.employee_number))
+      return "الرقم الوظيفي "+data.employee_number+" مسجل للأخصائي "+(r.data.specialist_name||r.external_key);
+    if(kind==="school"&&data.school_name&&norm(r.data.school_name)===norm(data.school_name)
+       &&norm(r.data.school_code||"")===norm(data.school_code||""))
+      return "المدرسة "+data.school_name+" (رمز "+(data.school_code||"—")+") مسجلة مسبقًا";
+  } return "";
+}
+function applyAppearance(){
+  const a=APP_CONFIG.appearance,root=document.documentElement;
+  root.style.setProperty("--navy",a.primary); root.style.setProperty("--blue",a.primary);
+  root.style.setProperty("--accent",a.accent);
+  if(root.dataset.theme!=="dark") root.style.setProperty("--bg",a.bg);
+  document.body.style.fontFamily='"'+a.font+'",Tahoma,Arial,sans-serif';
+  document.body.style.fontSize=a.fontSize+"px";
+  document.body.style.setProperty("--rowpad",a.density==="compact"?"4px":a.density==="comfortable"?"14px":"9px");
+  document.querySelectorAll(".printHeader").forEach(el=>el.style.display=a.showHeader?"":"none");
+  if(a.darkDefault&&!localStorage.getItem("themeChoice")) applyTheme("dark");
+}
+function applyConfig(){
+  if(APP_CONFIG.sections) SECTIONS=JSON.parse(JSON.stringify(APP_CONFIG.sections));
+  if(APP_CONFIG.lists?.wilayats?.length) WILAYATS=APP_CONFIG.lists.wilayats;
+  if(APP_CONFIG.lists?.noteTemplates) Object.assign(NOTE_TEMPLATES,APP_CONFIG.lists.noteTemplates);
+  buildForm(); renderRecs([]); initSig("sigCanvas1","sig1"); initSig("sigCanvas2","sig2");
+  applyAppearance();
+  const ann=APP_CONFIG.settings.announcement;
+  const seenCfg=Number(localStorage.getItem("seenConfigVersion")||0);
+  const msgs=[];
+  if(ann) msgs.push("📢 "+esc(ann));
+  if(CONFIG_VERSION>seenCfg&&seenCfg>0) msgs.push("🔔 يوجد تحديث/تعديل جديد في النظام (إعدادات/بنية الاستمارة) <button type='button' class='ghost' onclick='dismissBanner()'>حسنًا</button>");
+  const prevVer=localStorage.getItem("appVersion");
+  if(prevVer&&prevVer!==APP_VERSION) msgs.push("🔔 يوجد تحديث جديد في النظام <button type='button' onclick='location.reload()'>تحديث الآن</button>");
+  localStorage.setItem("appVersion",APP_VERSION);
+  const b=$("appBanner");
+  if(msgs.length){ b.innerHTML=msgs.join("<br>"); b.classList.remove("hidden"); } else b.classList.add("hidden");
+}
+function dismissBanner(){ localStorage.setItem("seenConfigVersion",String(CONFIG_VERSION)); $("appBanner").classList.add("hidden"); }
+async function loadAppConfig(){
+  try{ const {data,error}=await sb.from("form_config").select("*").eq("id",1).maybeSingle();
+    if(!error&&data){ APP_CONFIG={...JSON.parse(JSON.stringify(DEFAULT_CONFIG)),...data.config,
+      settings:{...DEFAULT_CONFIG.settings,...(data.config.settings||{}),
+        thresholds:{...DEFAULT_CONFIG.settings.thresholds,...(data.config.settings?.thresholds||{})},
+        features:{...DEFAULT_CONFIG.settings.features,...(data.config.settings?.features||{})}},
+      appearance:{...DEFAULT_CONFIG.appearance,...(data.config.appearance||{})}};
+      CONFIG_VERSION=data.version||0; }
+  }catch(_){ /* نسخة افتراضية مدمجة */ }
+  applyConfig();
+}
+async function saveAppConfig(note){
+  CONFIG_VERSION+=1;
+  const payload={id:1,config:APP_CONFIG,version:CONFIG_VERSION,updated_by:currentUser.id,updated_at:new Date().toISOString()};
+  const {error}=await sb.from("form_config").upsert(payload);
+  if(error){ toast("تعذّر حفظ الإعدادات: "+error.message+" (تأكد من تشغيل step13)",true); return false; }
+  try{ await sb.from("form_config_history").insert({config:APP_CONFIG,version:CONFIG_VERSION,note:note||"",updated_by:currentUser.id}); }catch(_){}
+  try{ const rows=profilesAll.filter(p=>p.is_active&&p.id!==currentUser.id).map(p=>({user_id:p.id,actor_id:currentUser.id,
+    actor_name:currentProfile?.full_name||currentUser.email,event_type:"config_update",details:{note:note||"",version:CONFIG_VERSION}}));
+    if(rows.length) await sb.from("notifications").insert(rows); }catch(_){}
+  logActivity("config_update",{note:note||"",version:CONFIG_VERSION});
+  localStorage.setItem("seenConfigVersion",String(CONFIG_VERSION));
+  applyConfig(); toast("حُفظت الإعدادات وطُبّقت على الجميع ✓ (إصدار "+CONFIG_VERSION+")");
+  return true;
+}
+const ADMIN_TABS=[["structure","🧩 بنود الاستمارة"],["appearance","🎨 المظهر"],["settings","⚙️ الإعدادات والإلزامية"],
+ ["trash","🗑️ سلة المحذوفات"],["reference","🏫 نقل/إيقاف البيانات"],["backup","💾 النسخ الاحتياطي"],
+ ["stats","📈 إحصاءات"],["activity","🧾 سجل النشاط"],["lists","📋 القوائم"],["notifications","🔔 الإشعارات"]];
+function renderAdmin(){
+  $("adminTabs").innerHTML=ADMIN_TABS.map(([k,l])=>'<button type="button" class="'+(adminTab===k?"":"secondary")+'" onclick="adminTab=\''+k+'\';renderAdmin()">'+l+"</button>").join("");
+  ({structure:renderStructureEditor,appearance:renderAppearance,settings:renderSettings,trash:renderTrash,
+    reference:renderRefManage,backup:renderBackup,stats:renderStats,activity:renderAdminActivity,
+    lists:renderLists,notifications:renderNotifManage}[adminTab]||renderStructureEditor)();
+}
+$("navAdmin").onclick=()=>{ if(!isAdminUser()) return; show("adminView"); renderAdmin(); };
+
+/* ---- محرر البنية ---- */
+function renderStructureEditor(){
+  if(!EDIT_SECTIONS) EDIT_SECTIONS=JSON.parse(JSON.stringify(SECTIONS));
+  const typeOpts=t=>["duty","check","text","number","date","long"].map(x=>'<option value="'+x+'"'+(t===x?" selected":"")+">"+({duty:"واجب (نعم/جزئيًا/لا/لا ينطبق)",check:"فحص (نعم/لا)",text:"نص",number:"رقم",date:"تاريخ",long:"نص طويل"}[x])+"</option>").join("");
+  let h='<p class="muted">عدّل البنود والأقسام ثم «حفظ البنية». الزيارات القديمة تحتفظ بنسخة بنيتها عند الحفظ فتبقى قابلة للفتح كما هي. إصدار الإعدادات الحالي: '+CONFIG_VERSION+'</p>';
+  EDIT_SECTIONS.forEach((sec,si)=>{
+    h+='<div class="card" style="margin-bottom:10px"><div class="toolbar"><input value="'+esc(sec[0])+'" onchange="EDIT_SECTIONS['+si+'][0]=this.value" style="flex:1;min-width:180px;padding:8px">'
+      +'<button type="button" class="ghost" onclick="moveSection('+si+',-1)">⬆️ قسم</button><button type="button" class="ghost" onclick="moveSection('+si+',1)">⬇️ قسم</button>'
+      +'<button type="button" class="secondary" onclick="addItem('+si+')">➕ بند</button>'
+      +'<button type="button" class="danger" onclick="if(confirm(\'حذف القسم كاملًا؟\')){EDIT_SECTIONS.splice('+si+',1);renderAdmin()}">حذف القسم</button></div>';
+    sec[1].forEach((it,ii)=>{ const o=it[2]||{};
+      h+='<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:5px 0;'+(o.disabled?"opacity:.45":"")+'">'
+      +'<input value="'+esc(it[0])+'" onchange="EDIT_SECTIONS['+si+'][1]['+ii+'][0]=this.value" style="flex:2;min-width:200px;padding:7px">'
+      +'<select onchange="EDIT_SECTIONS['+si+'][1]['+ii+'][1]=this.value">'+typeOpts(it[1])+"</select>"
+      +'<label style="font-size:.8rem"><input type="checkbox" '+(o.principal?"checked":"")+' onchange="setItemOpt('+si+','+ii+',\'principal\',this.checked)"> يُسأل عنه المدير</label>'
+      +'<label style="font-size:.8rem"><input type="checkbox" '+(!o.disabled?"checked":"")+' onchange="setItemOpt('+si+','+ii+',\'disabled\',!this.checked);renderAdmin()"> مفعّل</label>'
+      +'<button type="button" class="ghost" onclick="moveItem('+si+','+ii+',-1)">⬆️</button><button type="button" class="ghost" onclick="moveItem('+si+','+ii+',1)">⬇️</button>'
+      +'<select title="نقل لقسم آخر" onchange="moveItemTo('+si+','+ii+',this.value)"><option value="">نقل إلى…</option>'
+      +EDIT_SECTIONS.map((s2,i2)=>i2!==si?'<option value="'+i2+'">'+esc(s2[0])+"</option>":"").join("")+"</select>"
+      +'<button type="button" class="danger" onclick="if(confirm(\'حذف البند؟\')){EDIT_SECTIONS['+si+'][1].splice('+ii+',1);renderAdmin()}">✖</button></div>';
+    });
+    h+="</div>";
+  });
+  h+='<div class="actions"><button type="button" class="secondary" onclick="EDIT_SECTIONS.push([\'قسم جديد\',[]]);renderAdmin()">➕ إضافة قسم</button>'
+    +'<button type="button" class="ghost" onclick="previewStructure()">👁️ معاينة قبل الحفظ</button>'
+    +'<button type="button" onclick="saveStructure()">💾 حفظ البنية وتطبيقها</button>'
+    +'<button type="button" class="ghost" onclick="if(confirm(\'استعادة البنية الافتراضية؟\')){EDIT_SECTIONS=JSON.parse(JSON.stringify(DEFAULT_SECTIONS));renderAdmin()}">↩️ استعادة الافتراضية</button>'
+    +'<button type="button" class="ghost" onclick="copyStructureNewYear()">📅 نسخ البنية لعام جديد</button>'
+    +'<button type="button" class="ghost" onclick="showConfigHistory()">🕘 سجل الإصدارات</button></div><div id="adminExtra"></div>';
+  $("adminContent").innerHTML=h;
+}
+function setItemOpt(si,ii,k,v){ const it=EDIT_SECTIONS[si][1][ii]; it[2]={...(it[2]||{}),[k]:v}; }
+function moveItem(si,ii,d){ const a=EDIT_SECTIONS[si][1],j=ii+d; if(j<0||j>=a.length) return; [a[ii],a[j]]=[a[j],a[ii]]; renderAdmin(); }
+function moveSection(si,d){ const j=si+d; if(j<0||j>=EDIT_SECTIONS.length) return; [EDIT_SECTIONS[si],EDIT_SECTIONS[j]]=[EDIT_SECTIONS[j],EDIT_SECTIONS[si]]; renderAdmin(); }
+function addItem(si){ EDIT_SECTIONS[si][1].push(["بند جديد","duty",{}]); renderAdmin(); }
+function moveItemTo(si,ii,to){ if(to==="") return; const [it]=EDIT_SECTIONS[si][1].splice(ii,1); EDIT_SECTIONS[Number(to)][1].push(it); renderAdmin(); }
+function previewStructure(){
+  const scored=EDIT_SECTIONS.flatMap(s=>s[1]).filter(it=>(it[1]==="duty"||it[1]==="check")&&!it[2]?.disabled).length;
+  $("adminExtra").innerHTML='<div class="card"><b>معاينة:</b> '+EDIT_SECTIONS.length+" قسمًا، "
+    +EDIT_SECTIONS.flatMap(s=>s[1]).length+" بندًا ("+scored+" بندًا مُقيَّمًا، الحد الأقصى "+scored*2+" نقطة)<ul>"
+    +EDIT_SECTIONS.map(s=>"<li>"+esc(s[0])+" — "+s[1].filter(i=>!i[2]?.disabled).length+" بندًا مفعّلًا</li>").join("")+"</ul></div>";
+}
+async function saveStructure(){ APP_CONFIG.sections=JSON.parse(JSON.stringify(EDIT_SECTIONS));
+  if(await saveAppConfig("تحديث بنية الاستمارة")) EDIT_SECTIONS=null; renderAdmin(); }
+async function copyStructureNewYear(){ const y=prompt("العام الدراسي الجديد (مثال 2027/2028):"); if(!y) return;
+  APP_CONFIG.sections=JSON.parse(JSON.stringify(EDIT_SECTIONS||SECTIONS)); APP_CONFIG.yearLabel=y;
+  if(await saveAppConfig("نسخ بنية الاستمارة لعام "+y)){ EDIT_SECTIONS=null; renderAdmin(); } }
+async function showConfigHistory(){
+  const {data,error}=await sb.from("form_config_history").select("*").order("created_at",{ascending:false}).limit(30);
+  $("adminExtra").innerHTML=error?'<p class="muted">سجل الإصدارات غير متاح (شغّل step13).</p>'
+    :'<div class="card"><b>سجل إصدارات البنية/الإعدادات</b>'+(data||[]).map(r=>'<div style="margin:6px 0">إصدار '+r.version+" — "+fmtDateTime(r.created_at)+" — "+esc(r.note||"")
+      +' <button type="button" class="ghost" onclick="restoreConfigVersion(\''+r.id+'\')">استعادة</button></div>').join("")+"</div>";
+  window._cfgHistory=data||[];
+}
+async function restoreConfigVersion(id){ const r=(window._cfgHistory||[]).find(x=>x.id===id); if(!r) return;
+  if(!confirm("استعادة إصدار "+r.version+"؟")) return;
+  APP_CONFIG=r.config; EDIT_SECTIONS=null; await saveAppConfig("استعادة إصدار "+r.version); renderAdmin(); }
+
+/* ---- المظهر ---- */
+function renderAppearance(){ const a=APP_CONFIG.appearance;
+  const fonts=["Tahoma","Segoe UI","Arial","Traditional Arabic","Simplified Arabic","Amiri","Cairo","Tajawal"];
+  $("adminContent").innerHTML='<div class="card">'
+  +'<label>الخط <select id="apFont">'+fonts.map(f=>'<option'+(a.font===f?" selected":"")+">"+f+"</option>").join("")+"</select></label> "
+  +'<label>اللون الرئيسي <input type="color" id="apPrimary" value="'+a.primary+'"></label> '
+  +'<label>لون التمييز/الأزرار <input type="color" id="apAccent" value="'+a.accent+'"></label> '
+  +'<label>لون الخلفية <input type="color" id="apBg" value="'+a.bg+'"></label> '
+  +'<label>حجم الخط <input type="number" id="apSize" min="13" max="20" value="'+a.fontSize+'" style="width:70px"></label> '
+  +'<label>كثافة العرض <select id="apDensity">'+[["compact","مدمجة"],["normal","عادية"],["comfortable","مريحة"]].map(([v,l])=>'<option value="'+v+'"'+(a.density===v?" selected":"")+">"+l+"</option>").join("")+"</select></label><br><br>"
+  +'<label><input type="checkbox" id="apHeader" '+(a.showHeader?"checked":"")+'> إظهار الترويسة الرسمية في التقارير</label> '
+  +'<label><input type="checkbox" id="apDark" '+(a.darkDefault?"checked":"")+'> الوضع الليلي افتراضيًا للجميع</label>'
+  +'<div class="actions"><button type="button" onclick="saveAppearance()">💾 حفظ المظهر وتطبيقه على الجميع</button></div></div>';
+}
+async function saveAppearance(){ APP_CONFIG.appearance={font:$("apFont").value,primary:$("apPrimary").value,accent:$("apAccent").value,
+  bg:$("apBg").value,fontSize:Number($("apSize").value)||16,density:$("apDensity").value,showHeader:$("apHeader").checked,darkDefault:$("apDark").checked};
+  await saveAppConfig("تحديث المظهر"); }
+
+/* ---- الإعدادات والإلزامية ---- */
+function renderSettings(){ const st=APP_CONFIG.settings,th=st.thresholds,f=st.features;
+  const reqLabels={f_0_0:"العام الدراسي",f_0_2:"تاريخ الزيارة",f_0_3:"اسم المشرف",f_1_0:"اسم المدرسة",f_1_1:"رمز المدرسة",f_1_2:"جنس الطلبة",f_1_3:"ولاية المدرسة",f_2_0:"اسم الأخصائي",f_2_1:"الرقم الوظيفي",f_2_2:"المؤهل والتخصص",f_2_3:"سنوات الخبرة",f_2_4:"سنة التعيين",f_2_5:"الحالة الصحية"};
+  $("adminContent").innerHTML='<div class="card"><h4>إعدادات النظام</h4>'
+  +'<label>مدة السماحية للتعديل/الحذف (أيام) <input type="number" id="stGrace" min="1" max="60" value="'+st.graceDays+'" style="width:70px"></label> '
+  +'<label>مدة الفتح الاستثنائي (ساعات) <input type="number" id="stUnlock" min="1" max="168" value="'+st.unlockHours+'" style="width:70px"></label><br><br>'
+  +"<b>حدود التقييم %:</b> "+[["excellent","ممتاز"],["veryGood","جيد جدًا"],["good","جيد"],["acceptable","مقبول"]].map(([k,l])=>'<label>'+l+' <input type="number" id="th_'+k+'" min="0" max="100" value="'+th[k]+'" style="width:65px"></label>').join(" ")
+  +"<br><br><b>الميزات:</b> "+[["attachments","المرفقات"],["signature","التوقيع"],["specialistEmail","إيميل الأخصائي"],["sharePdf","مشاركة PDF"]].map(([k,l])=>'<label><input type="checkbox" id="ft_'+k+'" '+(f[k]?"checked":"")+"> "+l+"</label>").join(" ")
+  +'<br><br><label style="display:block">رسالة إعلان للمشرفين <input id="stAnn" value="'+esc(st.announcement)+'" style="width:100%;padding:8px"></label>'
+  +'<label><input type="checkbox" id="stMaint" '+(st.maintenance?"checked":"")+'> وضع الصيانة (يمنع غير الأدمن)</label> '
+  +'<input id="stMaintMsg" value="'+esc(st.maintenanceMsg)+'" style="width:60%;padding:7px">'
+  +'<h4>الحقول الإلزامية عند الحفظ</h4><p class="muted">المسودة المحلية في المتصفح تبقى مسموحة دائمًا؛ الإلزامية تمنع الحفظ النهائي فقط.</p>'
+  +Object.entries(reqLabels).map(([k,l])=>'<label style="display:inline-block;margin:4px 10px"><input type="checkbox" id="rq_'+k+'" '+(APP_CONFIG.required[k]?"checked":"")+"> "+l+"</label>").join("")
+  +'<div class="actions"><button type="button" onclick="saveSettings()">💾 حفظ الإعدادات</button></div></div>';
+}
+async function saveSettings(){
+  APP_CONFIG.settings.graceDays=Math.max(1,Number($("stGrace").value)||5);
+  APP_CONFIG.settings.unlockHours=Math.max(1,Number($("stUnlock").value)||24);
+  ["excellent","veryGood","good","acceptable"].forEach(k=>APP_CONFIG.settings.thresholds[k]=Number($("th_"+k).value)||0);
+  ["attachments","signature","specialistEmail","sharePdf"].forEach(k=>APP_CONFIG.settings.features[k]=$("ft_"+k).checked);
+  APP_CONFIG.settings.announcement=$("stAnn").value.trim();
+  APP_CONFIG.settings.maintenance=$("stMaint").checked;
+  APP_CONFIG.settings.maintenanceMsg=$("stMaintMsg").value.trim();
+  document.querySelectorAll("[id^=rq_]").forEach(el=>APP_CONFIG.required[el.id.slice(3)]=el.checked);
+  await saveAppConfig("تحديث إعدادات النظام");
+}
+
+/* ---- سلة المحذوفات ---- */
+function renderTrash(){
+  $("adminContent").innerHTML='<p class="muted">الزيارات المحذوفة ناعمًا؛ الاستعادة تعيدها للسجل، والحذف النهائي لا يمكن التراجع عنه.</p>'
+  +(trashVisits.length?'<div style="overflow-x:auto"><table><thead><tr><th>المدرسة</th><th>الأخصائي</th><th>التاريخ</th><th>حُذفت</th><th>إجراءات</th></tr></thead><tbody>'
+    +trashVisits.map(v=>"<tr><td>"+esc(v.school_name||"")+"</td><td>"+esc(v.specialist_name||"")+"</td><td>"+esc(v.visit_date||"")+"</td><td>"+fmtDateTime(v.deleted_at)+"</td>"
+      +'<td><button type="button" class="secondary" onclick="restoreVisit(\''+v.id+'\')">♻️ استعادة</button> '
+      +'<button type="button" class="danger" onclick="purgeVisit(\''+v.id+'\')">حذف نهائي</button></td></tr>').join("")+"</tbody></table></div>"
+    :'<p>السلة فارغة ✓</p>');
+}
+async function restoreVisit(id){ const v=trashVisits.find(x=>x.id===id);
+  const {error}=await sb.from("visits").update({deleted_at:null,deleted_by:null}).eq("id",id);
+  if(error){ toast("تعذّرت الاستعادة: "+error.message,true); return; }
+  await logActivity("visit_restore",{visit_id:id,school:v?.school_name||""});
+  await createVisitNotification("visit_restore",{visit_id:id,school:v?.school_name||"",specialist:v?.specialist_name||"",owner_id:v?.supervisor_id});
+  toast("استُعيدت الزيارة ✓"); await loadVisits(); renderAdmin(); }
+async function purgeVisit(id){ const v=trashVisits.find(x=>x.id===id);
+  if(!confirm("⚠️ حذف نهائي لا يمكن التراجع عنه:\nالمدرسة: "+(v?.school_name||"")+"\nالأخصائي: "+(v?.specialist_name||"")+"\nتاريخ الزيارة: "+(v?.visit_date||""))) return;
+  const {error}=await sb.from("visits").delete().eq("id",id);
+  if(error){ toast("تعذّر الحذف النهائي: "+error.message,true); return; }
+  await logActivity("visit_purge",{visit_id:id,school:v?.school_name||""});
+  toast("حُذفت نهائيًا ✓"); await loadVisits(); renderAdmin(); }
+
+/* ---- نقل/إيقاف البيانات الأساسية ---- */
+function renderRefManage(){
+  $("adminContent").innerHTML='<p class="muted">نقل أخصائي بين المدارس، وإيقاف/تفعيل أخصائي أو مدرسة (الموقوف لا يظهر في قوائم الاختيار الجديدة وتبقى زياراته القديمة سليمة).</p>'
+  +'<div style="overflow-x:auto"><table><thead><tr><th>النوع</th><th>الاسم</th><th>المدرسة/الولاية</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>'
+  +referenceRecords.map(r=>"<tr><td>"+(r.kind==="school"?"مدرسة":"أخصائي")+"</td><td>"+esc(r.data.school_name||r.data.specialist_name||r.external_key)+"</td><td>"
+    +esc(r.kind==="specialist"?(r.data.school_name||""):(r.data.wilayat||""))+"</td><td>"+(r.data.active===false?"⛔ موقوف":"✅ مفعّل")+"</td>"
+    +'<td style="white-space:nowrap">'+(r.kind==="specialist"?'<button type="button" class="ghost" onclick="transferSpecialist(\''+r.id+'\')">🔀 نقل</button> ':"")
+    +'<button type="button" class="ghost" onclick="toggleRefActive(\''+r.id+'\')">'+(r.data.active===false?"تفعيل":"إيقاف")+"</button></td></tr>").join("")
+  +"</tbody></table></div>";
+}
+async function toggleRefActive(id){ const r=referenceRecords.find(x=>x.id===id); if(!r) return;
+  const data={...r.data,active:r.data.active===false?true:false};
+  const {error}=await sb.from("reference_records").update({data,updated_at:new Date().toISOString()}).eq("id",id);
+  if(error){ toast("تعذّر: "+error.message,true); return; }
+  logActivity("reference_"+(data.active?"enable":"disable"),{id,name:r.data.school_name||r.data.specialist_name||""});
+  toast(data.active?"فُعّل السجل ✓":"أُوقف السجل ✓"); await loadReference(); renderAdmin(); }
+async function transferSpecialist(id){ const r=referenceRecords.find(x=>x.id===id); if(!r) return;
+  const schools=referenceRecords.filter(x=>x.kind==="school"&&x.data.active!==false).map(x=>x.data.school_name).filter(Boolean);
+  const to=prompt("نقل الأخصائي "+(r.data.specialist_name||"")+" من «"+(r.data.school_name||"—")+"» إلى مدرسة:\n"+schools.join("، ")); if(!to?.trim()) return;
+  const school=referenceRecords.find(x=>x.kind==="school"&&x.data.school_name===to.trim());
+  const data={...r.data,school_name:to.trim(),school_code:school?.data.school_code||r.data.school_code||"",wilayat:school?.data.wilayat||r.data.wilayat||"",
+    transfer_history:[...(r.data.transfer_history||[]),{from:r.data.school_name||"",to:to.trim(),at:new Date().toISOString(),by:currentProfile?.full_name||currentUser.email}]};
+  const dup=referenceDuplicate("specialist",data,id); if(dup){ toast("سجل مكرر: "+dup,true); return; }
+  const {error}=await sb.from("reference_records").update({data,updated_at:new Date().toISOString()}).eq("id",id);
+  if(error){ toast("تعذّر النقل: "+error.message,true); return; }
+  logActivity("specialist_transfer",{id,specialist:r.data.specialist_name||"",from:r.data.school_name||"",to:to.trim()});
+  toast("نُقل الأخصائي إلى "+to.trim()+" ✓ وسُجّل النقل."); await loadReference(); renderAdmin(); }
+
+/* ---- النسخ الاحتياطي ---- */
+function renderBackup(){
+  $("adminContent").innerHTML='<div class="card"><p>تصدير شامل: الزيارات (مع سلة المحذوفات)، البيانات الأساسية، بنية الاستمارة والإعدادات.</p>'
+  +'<div class="actions"><button type="button" onclick="exportFullBackup()">💾 تصدير نسخة شاملة JSON</button>'
+  +'<button type="button" class="secondary" onclick="exportReferenceExcel()">📗 Excel البيانات الأساسية</button>'
+  +'<button type="button" class="secondary" onclick="exportExcel()">📗 Excel الزيارات</button></div>'
+  +'<hr><p>استيراد/استعادة نسخة: تُعاين المحتويات أولًا ثم تأكيد. تُستعاد الإعدادات والبيانات الأساسية والزيارات (بمعرّفاتها).</p>'
+  +'<input type="file" id="backupFile" accept=".json,application/json"> <button type="button" class="secondary" onclick="importFullBackup()">استيراد واستعادة</button>'
+  +'<div id="backupExtra"></div></div>';
+}
+async function exportFullBackup(){
+  const [v,r]=await Promise.all([sb.from("visits").select("*"),sb.from("reference_records").select("*")]);
+  const payload={exported_at:new Date().toISOString(),app_version:APP_VERSION,config:APP_CONFIG,config_version:CONFIG_VERSION,
+    visits:v.data||[],reference_records:r.data||[]};
+  const text=JSON.stringify(payload,null,1),name="نسخة-شاملة-استمارة-المشرفين.json";
+  if(window.showSaveFilePicker){ try{ const h=await showSaveFilePicker({suggestedName:name,types:[{description:"JSON",accept:{"application/json":[".json"]}}]});
+    const w=await h.createWritable(); await w.write(text); await w.close(); toast("حُفظت النسخة الشاملة ✓"); logActivity("backup_json",{full:true}); return;
+  }catch(e){ if(e.name==="AbortError") return; } }
+  downloadBlob(new Blob([text],{type:"application/json"}),name);
+  toast("نُزّلت النسخة الشاملة ✓"); logActivity("backup_json",{full:true});
+}
+function exportReferenceExcel(){
+  const rows=referenceRecords.map(r=>({النوع:r.kind==="school"?"مدرسة":"أخصائي",...r.data}));
+  const ws=XLSX.utils.json_to_sheet(rows),wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,"البيانات الأساسية"); XLSX.writeFile(wb,"البيانات-الأساسية.xlsx");
+}
+async function importFullBackup(){
+  const f=$("backupFile").files[0]; if(!f){ toast("اختر ملف النسخة أولًا.",true); return; }
+  let data; try{ data=JSON.parse(await f.text()); }catch(_){ toast("ملف غير صالح.",true); return; }
+  $("backupExtra").innerHTML="<p>معاينة: "+(data.visits?.length||0)+" زيارة، "+(data.reference_records?.length||0)
+    +" سجلًا أساسيًا، إعدادات: "+(data.config?"نعم":"لا")+" — تاريخ النسخة: "+esc(data.exported_at||"")+"</p>";
+  if(!confirm("استعادة هذه النسخة؟ ستُحدَّث الإعدادات والبيانات الأساسية والزيارات المطابقة بالمعرّف.")) return;
+  if(data.config){ APP_CONFIG=data.config; await saveAppConfig("استعادة نسخة احتياطية"); }
+  if(data.reference_records?.length){ const rows=data.reference_records.map(({id,...rest})=>rest);
+    const {error}=await sb.from("reference_records").upsert(rows,{onConflict:"kind,external_key"});
+    if(error) toast("البيانات الأساسية: "+error.message,true); }
+  if(data.visits?.length){ const {error}=await sb.from("visits").upsert(data.visits);
+    if(error) toast("الزيارات: "+error.message,true); }
+  logActivity("backup_restore",{visits:data.visits?.length||0});
+  toast("اكتملت الاستعادة ✓"); await loadVisits(); await loadReference(); renderAdmin();
+}
+
+/* ---- إحصاءات وبحث شامل ---- */
+function renderStats(){
+  const group=(keyFn)=>{ const m={}; visits.forEach(v=>{ const k=keyFn(v)||"—"; m[k]=m[k]||{n:0,sum:0,c:0};
+    m[k].n++; if(v.percentage!=null){m[k].sum+=v.percentage;m[k].c++;} }); return Object.entries(m).sort((a,b)=>b[1].n-a[1].n); };
+  const table=(title,rows)=>"<h4>"+title+'</h4><table style="width:100%"><tbody>'
+    +rows.map(([k,x])=>"<tr><td>"+esc(k)+"</td><td>"+x.n+" زيارة</td><td>متوسط "+(x.c?Math.round(x.sum/x.c)+"%":"—")+"</td></tr>").join("")+"</tbody></table>";
+  const supName=v=>profilesAll.find(p=>p.id===v.supervisor_id)?.full_name||v.form_data?.f_0_3||"";
+  $("adminContent").innerHTML='<div class="toolbar"><input type="search" id="globalSearch" placeholder="بحث شامل: مدرسة/أخصائي/مشرف/ولاية..." style="flex:1;padding:9px">'
+  +'<button type="button" class="secondary" onclick="exportExcel()">تصدير تقرير مجمع Excel</button></div><div id="globalResults"></div>'
+  +table("حسب المشرف",group(supName))+table("حسب الولاية",group(v=>v.form_data?.f_1_3))
+  +table("حسب المدرسة",group(v=>v.school_name))+table("حسب العام الدراسي",group(v=>v.form_data?.f_0_0));
+  $("globalSearch").addEventListener("input",e=>{ const q=e.target.value.trim();
+    const hits=q?visits.filter(v=>JSON.stringify([v.school_name,v.specialist_name,v.form_data?.f_0_3,v.form_data?.f_1_3]).includes(q)):[];
+    $("globalResults").innerHTML=q?("<p>"+hits.length+" نتيجة</p>"+hits.slice(0,20).map(v=>"<div>"+esc(v.school_name||"")+" — "+esc(v.specialist_name||"")+" — "+esc(v.visit_date||"")+" — "+esc(v.rating||"")+"</div>").join("")):""; });
+}
+
+/* ---- سجل نشاط شامل ---- */
+function renderAdminActivity(){
+  $("adminContent").innerHTML='<div class="toolbar"><input type="search" id="actSearch" placeholder="ابحث في النشاط..." style="flex:1;padding:9px">'
+  +'<button type="button" class="secondary" onclick="exportActivity()">تصدير CSV</button></div><div id="actList"></div>';
+  const draw=()=>{ const q=$("actSearch").value.trim();
+    const list=activityAll.filter(a=>!q||JSON.stringify(a).includes(q));
+    $("actList").innerHTML="<p class='muted'>"+list.length+" نشاطًا</p>"+list.slice(0,200).map(a=>"<div style='margin:4px 0'>"+fmtDateTime(a.created_at)
+      +" — <b>"+esc(actorName(a)||"")+"</b> — "+esc(a.action)+" — <span class='muted'>"+esc(JSON.stringify(a.details||{}).slice(0,160))+"</span></div>").join(""); };
+  $("actSearch").addEventListener("input",draw); draw();
+}
+function exportActivity(){
+  const rows=[["الوقت","المستخدم","النشاط","التفاصيل"],...activityAll.map(a=>[a.created_at,actorName(a),a.action,JSON.stringify(a.details||{})])];
+  downloadBlob(new Blob(["\ufeff"+rows.map(r=>r.map(c=>'"'+String(c??"").replace(/"/g,'""')+'"').join(",")).join("\r\n")],{type:"text/csv"}),"سجل-النشاط.csv");
+}
+
+/* ---- القوائم ---- */
+function renderLists(){
+  $("adminContent").innerHTML='<div class="card">'
+  +'<label style="display:block">ولايات محافظة جنوب الباطنة (سطر لكل ولاية)<textarea id="lsWilayats" rows="6" style="width:100%">'+esc(WILAYATS.join("\n"))+"</textarea></label>"
+  +'<label style="display:block">برامج التوعية المقترحة (سطر لكل برنامج)<textarea id="lsPrograms" rows="4" style="width:100%">'+esc((APP_CONFIG.lists.awarenessPrograms||[]).join("\n"))+"</textarea></label>"
+  +'<label style="display:block">قوالب ملاحظات المشرف (سطر لكل قالب)<textarea id="lsNotes" rows="4" style="width:100%">'+esc((NOTE_TEMPLATES.f_10_0||[]).join("\n"))+"</textarea></label>"
+  +'<div class="actions"><button type="button" onclick="saveLists()">💾 حفظ القوائم</button></div></div>';
+}
+async function saveLists(){
+  APP_CONFIG.lists.wilayats=$("lsWilayats").value.split("\n").map(x=>x.trim()).filter(Boolean);
+  APP_CONFIG.lists.awarenessPrograms=$("lsPrograms").value.split("\n").map(x=>x.trim()).filter(Boolean);
+  APP_CONFIG.lists.noteTemplates={f_10_0:$("lsNotes").value.split("\n").map(x=>x.trim()).filter(Boolean)};
+  await saveAppConfig("تحديث القوائم");
+}
+
+/* ---- إدارة الإشعارات ---- */
+function renderNotifManage(){
+  $("adminContent").innerHTML='<div class="actions"><button type="button" class="secondary" onclick="markNotificationsRead().then(renderAdmin)">تعليم الكل كمقروء</button></div>'
+  +(notificationsAll.length?notificationsAll.map(n=>"<div style='margin:5px 0'>"+esc(notificationText(n))+(n.is_read?"":" <b>(جديد)</b>")
+    +' <button type="button" class="danger" onclick="deleteNotification(\''+n.id+'\')">حذف</button></div>').join(""):"<p>لا إشعارات.</p>");
+}
+async function deleteNotification(id){ const {error}=await sb.from("notifications").delete().eq("id",id);
+  if(error){ toast("تعذّر حذف الإشعار: "+error.message,true); return; }
+  notificationsAll=notificationsAll.filter(n=>n.id!==id); renderAdmin(); }
+
+/* عدّاد حي + إشعار تحديث */
+setInterval(()=>{ if(!currentUser) return;
+  if(!$("registryView").classList.contains("hidden")) renderVisits();
+  if(currentVisit&&!$("formView").classList.contains("hidden")){
+    const info=deadlineInfo(currentVisit);
+    $("visitMeta").textContent="تاريخ أول حفظ: "+fmtDateTime(currentVisit.created_at)+" — "+info.text
+      +" — الحالة: "+({draft:"مسودة",submitted:"مقدّمة",approved:"معتمدة"}[visitStatus(currentVisit)]||"");
+  } },60000);
+if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
+  navigator.serviceWorker.register("sw.js").then(reg=>{
+    reg.addEventListener("updatefound",()=>{ const w=reg.installing; if(!w) return;
+      w.addEventListener("statechange",()=>{ if(w.state==="installed"&&navigator.serviceWorker.controller){
+        const b=$("appBanner"); b.innerHTML="🔔 يوجد تحديث/تعديل جديد في النظام <button type='button' onclick='location.reload()'>تحديث الآن</button>";
+        b.classList.remove("hidden"); } }); });
+  }).catch(()=>{});
+}
+
 </script>
 </body>
 </html>

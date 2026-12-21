@@ -469,3 +469,127 @@ grant select, insert, update on public.notifications to authenticated;
 drop policy if exists visits_admin_update on public.visits;
 create policy visits_admin_update on public.visits for update
   using (public.is_admin()) with check (public.is_admin());
+
+-- ========== 10) لوحة تحكم الأدمن (مدمج في step13) ==========
+-- 4) لوحة تحكم الأدمن: بنية الاستمارة والإعدادات + سلة محذوفات + منع التكرار
+create table if not exists public.form_config (
+  id int primary key check (id = 1),
+  config jsonb not null default '{}'::jsonb,
+  version int not null default 0,
+  updated_by uuid references public.profiles (id),
+  updated_at timestamptz not null default now()
+);
+alter table public.form_config enable row level security;
+drop policy if exists form_config_select on public.form_config;
+create policy form_config_select on public.form_config for select
+  using (public.is_active_user() or public.is_admin());
+drop policy if exists form_config_admin_write on public.form_config;
+create policy form_config_admin_write on public.form_config for all
+  using (public.is_admin()) with check (public.is_admin());
+grant select, insert, update on public.form_config to authenticated;
+
+create table if not exists public.form_config_history (
+  id uuid primary key default gen_random_uuid(),
+  config jsonb not null,
+  version int not null,
+  note text not null default '',
+  updated_by uuid references public.profiles (id),
+  created_at timestamptz not null default now()
+);
+alter table public.form_config_history enable row level security;
+drop policy if exists form_config_history_admin on public.form_config_history;
+create policy form_config_history_admin on public.form_config_history for all
+  using (public.is_admin()) with check (public.is_admin());
+grant select, insert on public.form_config_history to authenticated;
+
+-- مدة السماحية من إعدادات الأدمن (افتراضي 5 أيام)
+create or replace function public.grace_interval() returns interval
+language sql stable security definer set search_path = public as $$
+  select make_interval(days => coalesce(
+    nullif((select config->'settings'->>'graceDays' from public.form_config where id = 1), '')::int, 5));
+$$;
+
+-- حذف ناعم: سلة محذوفات
+alter table public.visits add column if not exists deleted_at timestamptz;
+alter table public.visits add column if not exists deleted_by uuid references public.profiles (id);
+
+-- القراءة: غير الأدمن لا يرى المحذوفة؛ الأدمن يرى الكل (للسلة)
+drop policy if exists visits_select on public.visits;
+create policy visits_select on public.visits for select using (
+  public.is_admin()
+  or (deleted_at is null and supervisor_id = auth.uid() and public.is_active_user())
+  or (deleted_at is null and public.is_team_lead_of(supervisor_id)));
+
+-- التعديل لصاحبها ضمن مدة السماحية من الإعدادات (يشمل الحذف الناعم)، أو فتح استثنائي
+drop policy if exists visits_update on public.visits;
+create policy visits_update on public.visits for update
+  using (supervisor_id = auth.uid() and public.is_active_user() and (
+    (status <> 'approved' and created_at > now() - public.grace_interval())
+    or (unlock_until is not null and unlock_until > now())))
+  with check (supervisor_id = auth.uid() and public.is_active_user());
+
+-- الحذف النهائي للأدمن فقط (من سلة المحذوفات)
+drop policy if exists visits_delete on public.visits;
+create policy visits_delete on public.visits for delete using (public.is_admin());
+
+-- الأدمن يستعيد نسخة احتياطية بزيارات مشرفين آخرين
+drop policy if exists visits_admin_insert on public.visits;
+create policy visits_admin_insert on public.visits for insert
+  with check (public.is_admin());
+
+-- حماية الحذف الناعم في الحارس: غير الأدمن لا يستعيد محذوفة ولا يحذف باسم غيره
+create or replace function public.guard_visit_update() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  new.supervisor_id := old.supervisor_id;
+  new.created_at := old.created_at;
+  new.updated_at := now();
+  if auth.uid() is not null and not public.is_admin() then
+    new.status := old.status;
+    new.approved_by := old.approved_by;
+    new.approved_at := old.approved_at;
+    new.admin_comment := old.admin_comment;
+    new.unlock_until := old.unlock_until;
+    if old.deleted_at is not null then
+      new.deleted_at := old.deleted_at;
+      new.deleted_by := old.deleted_by;
+    elsif new.deleted_at is not null then
+      new.deleted_by := auth.uid();
+    end if;
+  end if;
+  if auth.uid() is not null and auth.uid() <> old.supervisor_id then
+    new.form_data := old.form_data;
+    new.school_name := old.school_name;
+    new.specialist_name := old.specialist_name;
+    new.visit_date := old.visit_date;
+    new.total_score := old.total_score;
+    new.percentage := old.percentage;
+    new.rating := old.rating;
+  end if;
+  return new;
+end; $$;
+drop trigger if exists visits_guard_update on public.visits;
+create trigger visits_guard_update before update on public.visits
+  for each row execute function public.guard_visit_update();
+
+-- إدارة الإشعارات: حذف للأدمن أو صاحب الإشعار
+drop policy if exists notifications_delete on public.notifications;
+create policy notifications_delete on public.notifications for delete
+  using (public.is_admin() or user_id = auth.uid());
+grant delete on public.notifications to authenticated;
+
+-- منع التكرار في البيانات الأساسية (إن وُجدت مكررات حالية يُتخطى الفهرس مع تنبيه)
+do $$ begin
+  create unique index if not exists reference_specialist_employee_uq
+    on public.reference_records ((lower(data->>'employee_number')))
+    where kind = 'specialist' and coalesce(data->>'employee_number','') <> '';
+exception when others then
+  raise notice 'تخطي فهرس الرقم الوظيفي الفريد: توجد مكررات حالية يجب تنظيفها أولًا';
+end $$;
+do $$ begin
+  create unique index if not exists reference_school_name_code_uq
+    on public.reference_records ((lower(data->>'school_name')), (coalesce(data->>'school_code','')))
+    where kind = 'school' and coalesce(data->>'school_name','') <> '';
+exception when others then
+  raise notice 'تخطي فهرس المدرسة الفريد: توجد مكررات حالية يجب تنظيفها أولًا';
+end $$;
