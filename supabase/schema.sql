@@ -593,3 +593,149 @@ do $$ begin
 exception when others then
   raise notice 'تخطي فهرس المدرسة الفريد: توجد مكررات حالية يجب تنظيفها أولًا';
 end $$;
+
+-- ========== 11) المستخدمون والصلاحيات الدقيقة (مدمج في step13) ==========
+-- 5) صلاحيات دقيقة لكل مستخدم
+alter table public.profiles add column if not exists permissions jsonb not null default '{}'::jsonb;
+
+-- فحص صلاحية: المدير له كل شيء؛ غيره بحسب permissions، وعند غياب المفتاح
+-- تُستخدم قوالب الدور الافتراضية نفسها في الواجهة
+create or replace function public.has_perm(p text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((
+    select case
+      when pr.role = 'admin' then true
+      when not pr.is_active then false
+      when pr.permissions ? p then (pr.permissions->>p)::boolean
+      when pr.role = 'senior' then p in ('createVisit','editOwn','deleteOwn','viewTeam',
+        'exportExcel','sharePdf','specialistEmail','activityLog')
+      else p in ('createVisit','editOwn','deleteOwn','exportExcel','sharePdf','specialistEmail')
+    end
+    from public.profiles pr where pr.id = auth.uid()), false);
+$$;
+
+-- حارس الملف الشخصي: غير الأدمن (ومن لا يملك إدارة المستخدمين) لا يغيّر
+-- دوره أو حالته أو صلاحياته أو هدفه أو مشرفه الأول
+create or replace function public.guard_profile_update() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and not public.has_perm('manageUsers') then
+    if auth.uid() <> old.id then
+      raise exception 'لا يمكنك تعديل ملف مستخدم آخر';
+    end if;
+    new.id := old.id;
+    new.email := old.email;
+    new.full_name := old.full_name;
+    new.role := old.role;
+    new.is_active := old.is_active;
+    new.created_at := old.created_at;
+    new.phone := old.phone;
+    new.team_lead_id := old.team_lead_id;
+    new.monthly_target := old.monthly_target;
+    new.permissions := old.permissions;
+    -- يُسمح له فقط بإلغاء must_change_password بعد تغيير كلمة مروره
+    if new.must_change_password and not old.must_change_password then
+      new.must_change_password := old.must_change_password;
+    end if;
+  end if;
+  return new;
+end; $$;
+drop trigger if exists profiles_guard_update on public.profiles;
+create trigger profiles_guard_update before update on public.profiles
+  for each row execute function public.guard_profile_update();
+drop policy if exists profiles_admin_write on public.profiles;
+create policy profiles_admin_write on public.profiles for all
+  using (public.has_perm('manageUsers')) with check (public.has_perm('manageUsers'));
+
+-- الزيارات: قراءة كل الزيارات/الفريق بالصلاحية، إنشاء/تعديل بالصلاحية
+drop policy if exists visits_select on public.visits;
+create policy visits_select on public.visits for select using (
+  public.is_admin() or public.has_perm('viewAll') or public.has_perm('trash')
+  or (deleted_at is null and supervisor_id = auth.uid() and public.is_active_user())
+  or (deleted_at is null and public.has_perm('viewTeam') and public.is_team_lead_of(supervisor_id)));
+drop policy if exists visits_insert on public.visits;
+create policy visits_insert on public.visits for insert
+  with check (supervisor_id = auth.uid() and public.is_active_user() and public.has_perm('createVisit'));
+drop policy if exists visits_update on public.visits;
+create policy visits_update on public.visits for update
+  using (supervisor_id = auth.uid() and public.is_active_user() and public.has_perm('editOwn') and (
+    (status <> 'approved' and created_at > now() - public.grace_interval())
+    or (unlock_until is not null and unlock_until > now())))
+  with check (supervisor_id = auth.uid() and public.is_active_user());
+drop policy if exists visits_admin_update on public.visits;
+create policy visits_admin_update on public.visits for update
+  using (public.is_admin() or public.has_perm('approve') or public.has_perm('unapprove')
+         or public.has_perm('deleteAny') or public.has_perm('trash') or public.has_perm('manageUsers'))
+  with check (public.is_admin() or public.has_perm('approve') or public.has_perm('unapprove')
+         or public.has_perm('deleteAny') or public.has_perm('trash') or public.has_perm('manageUsers'));
+drop policy if exists visits_delete on public.visits;
+create policy visits_delete on public.visits for delete
+  using (public.is_admin() or public.has_perm('trash'));
+drop policy if exists visits_admin_insert on public.visits;
+create policy visits_admin_insert on public.visits for insert
+  with check (public.is_admin() or public.has_perm('backup'));
+
+-- حارس الزيارة مع الصلاحيات: تغيير الحالة/الاعتماد بصلاحيته، ونقل الملكية
+-- لإدارة المستخدمين، والمحتوى لصاحبها فقط
+create or replace function public.guard_visit_update() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not (public.is_admin() or public.has_perm('manageUsers')) then
+    new.supervisor_id := old.supervisor_id;
+  end if;
+  new.created_at := old.created_at;
+  new.updated_at := now();
+  if auth.uid() is not null and not public.is_admin() then
+    if not public.has_perm('approve') and not public.has_perm('unapprove') then
+      new.status := old.status;
+      new.approved_by := old.approved_by;
+      new.approved_at := old.approved_at;
+      new.admin_comment := old.admin_comment;
+    end if;
+    if not public.has_perm('approve') and not public.has_perm('unapprove') then
+      new.unlock_until := old.unlock_until;
+    end if;
+    if old.deleted_at is not null and not public.has_perm('trash') then
+      new.deleted_at := old.deleted_at;
+      new.deleted_by := old.deleted_by;
+    elsif new.deleted_at is not null and old.deleted_at is null
+          and auth.uid() = old.supervisor_id and not public.has_perm('deleteOwn')
+          and not public.has_perm('deleteAny') then
+      new.deleted_at := null;
+      new.deleted_by := null;
+    elsif new.deleted_at is not null and old.deleted_at is null then
+      new.deleted_by := auth.uid();
+    end if;
+  end if;
+  if auth.uid() is not null and auth.uid() <> old.supervisor_id
+     and not public.has_perm('manageUsers') then
+    new.form_data := old.form_data;
+    new.school_name := old.school_name;
+    new.specialist_name := old.specialist_name;
+    new.visit_date := old.visit_date;
+    new.total_score := old.total_score;
+    new.percentage := old.percentage;
+    new.rating := old.rating;
+  end if;
+  return new;
+end; $$;
+drop trigger if exists visits_guard_update on public.visits;
+create trigger visits_guard_update before update on public.visits
+  for each row execute function public.guard_visit_update();
+
+-- البيانات الأساسية والإعدادات وسجل النشاط بالصلاحية
+drop policy if exists reference_admin_write on public.reference_records;
+create policy reference_admin_write on public.reference_records for all
+  using (public.is_admin() or public.has_perm('referenceEdit'))
+  with check (public.is_admin() or public.has_perm('referenceEdit'));
+drop policy if exists form_config_admin_write on public.form_config;
+create policy form_config_admin_write on public.form_config for all
+  using (public.is_admin() or public.has_perm('editConfig'))
+  with check (public.is_admin() or public.has_perm('editConfig'));
+drop policy if exists form_config_history_admin on public.form_config_history;
+create policy form_config_history_admin on public.form_config_history for all
+  using (public.is_admin() or public.has_perm('editConfig'))
+  with check (public.is_admin() or public.has_perm('editConfig'));
+drop policy if exists activity_select on public.activity_log;
+create policy activity_select on public.activity_log for select using (
+  public.is_admin() or public.has_perm('activityLog') or user_id = auth.uid());
