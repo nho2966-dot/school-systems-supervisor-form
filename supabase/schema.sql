@@ -232,6 +232,14 @@ begin
   new.supervisor_id := old.supervisor_id;
   new.created_at := old.created_at;
   new.updated_at := now();
+  if auth.uid() is not null and not public.is_admin() then
+    -- غير الأدمن لا يغيّر الاعتماد أو الفتح الاستثنائي أو تعليق المدير
+    new.status := old.status;
+    new.approved_by := old.approved_by;
+    new.approved_at := old.approved_at;
+    new.admin_comment := old.admin_comment;
+    new.unlock_until := old.unlock_until;
+  end if;
   if auth.uid() is not null and auth.uid() <> old.supervisor_id then
     new.form_data := old.form_data;
     new.school_name := old.school_name;
@@ -452,3 +460,12 @@ drop policy if exists notifications_update on public.notifications;
 create policy notifications_update on public.notifications for update
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 grant select, insert, update on public.notifications to authenticated;
+
+
+-- ========== 9) إلغاء الاعتماد للأدمن فقط (مدمج في step13) ==========
+-- الأدمن يحدّث حالة الاعتماد/الفتح الاستثنائي لأي زيارة (اعتماد أو إلغاء اعتماد)،
+-- والحارس guard_visit_update يمنعه من تغيير محتوى زيارة غيره.
+-- (السياسة والحارس معرّفان في القسم 2 أعلاه؛ إعادة تأكيدهما هنا لتوثيق الميزة)
+drop policy if exists visits_admin_update on public.visits;
+create policy visits_admin_update on public.visits for update
+  using (public.is_admin()) with check (public.is_admin());

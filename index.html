@@ -215,10 +215,12 @@ canvas.sig{width:100%;max-width:420px;height:130px;border:1px dashed var(--borde
 <div class="actions no-print">
 <button type="button" id="saveBtn">💾 حفظ الزيارة</button>
 <button type="button" id="printBtn" class="secondary">🖨️ طباعة / PDF</button>
+<button type="button" id="sharePdfBtn" class="secondary hidden">📤 مشاركة الزيارة PDF</button>
 <button type="button" id="emailBtn" class="secondary hidden">📧 إرسال بالإيميل للأخصائي</button>
 <button type="button" id="copySummaryBtn" class="ghost hidden">📋 نسخ ملخص الزيارة</button>
 <button type="button" id="copyTemplateBtn" class="ghost hidden">📄 نسخ كقالب</button>
 <button type="button" id="approveBtn" class="hidden">✅ اعتماد الزيارة</button>
+<button type="button" id="unapproveBtn" class="ghost hidden">↩️ إلغاء الاعتماد</button>
 <button type="button" id="unlockReqBtn" class="ghost hidden">🔓 طلب فتح</button>
 <button type="button" id="deleteVisitBtn" class="danger hidden">🗑️ حذف الزيارة</button>
 <button type="button" id="backBtn" class="ghost">رجوع للسجل</button>
@@ -226,6 +228,19 @@ canvas.sig{width:100%;max-width:420px;height:130px;border:1px dashed var(--borde
 <p id="saveStatus" class="muted" style="text-align:center"></p>
 </div>
 </section>
+<!-- نافذة مشاركة الزيارة PDF -->
+<div id="shareModal" class="modalOverlay hidden"><div class="modalBox">
+<h3>📤 مشاركة الزيارة PDF</h3>
+<p class="muted" id="shareNote">جهز ملف PDF بالترويسة الرسمية. اختر طريقة المشاركة:</p>
+<div class="actions" style="flex-direction:column;align-items:stretch">
+<button type="button" id="shareDownloadBtn">💾 حفظ في الجهاز (تنزيل PDF)</button>
+<button type="button" id="shareEmailBtn" class="secondary">📧 إرسال بالإيميل</button>
+<button type="button" id="shareWaBtn" class="secondary">💬 مشاركة عبر واتساب</button>
+<button type="button" id="shareCopyBtn" class="ghost">📋 نسخ ملخص الزيارة</button>
+<button type="button" id="shareCloseBtn" class="ghost">إغلاق</button>
+</div>
+<p class="muted">تنبيه: الإيميل وواتساب عبر المتصفح لا يرفقان الملف تلقائيًا؛ سيُنزَّل PDF أولًا ثم أرفقه يدويًا في الرسالة.</p>
+</div></div>
 <!-- نافذة بيانات دخول المشرف -->
 <div id="credModal" class="modalOverlay hidden"><div class="modalBox">
 <h3 id="credTitle">بيانات دخول المشرف</h3>
@@ -258,6 +273,7 @@ canvas.sig{width:100%;max-width:420px;height:130px;border:1px dashed var(--borde
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script>
 "use strict";
 const SUPABASE_URL = "https://krfpzytyjxwyaulplrrx.supabase.co";
@@ -1011,8 +1027,10 @@ function openVisit(v){ currentVisit=v; pendingFiles=[]; applyForm(v.form_data);
 function updateFormButtons(){
   const v=currentVisit,info=v?deadlineInfo(v):null;
   $("approveBtn").classList.toggle("hidden",!(isAdminUser()&&v&&visitStatus(v)!=="approved"));
+  $("unapproveBtn").classList.toggle("hidden",!(isAdminUser()&&v&&visitStatus(v)==="approved"));
   $("unlockReqBtn").classList.toggle("hidden",!(v&&info.locked&&info.mine));
   $("emailBtn").classList.toggle("hidden",!v);
+  $("sharePdfBtn").classList.toggle("hidden",!v);
   $("copySummaryBtn").classList.toggle("hidden",!v);
   $("copyTemplateBtn").classList.toggle("hidden",!v);
   $("deleteVisitBtn").classList.toggle("hidden",!(v&&(isAdminUser()||(!info.locked&&info.mine))));
@@ -1052,6 +1070,87 @@ function emailVisit(v){ v=v||currentVisitObject();
 async function copySummary(v){ v=v||currentVisitObject();
   try{ await navigator.clipboard.writeText(visitSummaryText(v)); toast("نُسخ ملخص الزيارة ✓"); }
   catch(_){ prompt("انسخ الملخص:",visitSummaryText(v)); } }
+/* ---- مشاركة الزيارة PDF ---- */
+let shareCtx=null;
+function pdfFileName(v){ const clean=t=>String(t||"").replace(/[\\/:*?"<>|]/g,"").trim().replace(/\s+/g,"-");
+  return "زيارة-"+clean(v.school_name||v.form_data?.f_1_0)+"-"+clean(v.specialist_name||v.form_data?.f_2_0)+"-"+clean(v.visit_date||v.form_data?.f_0_2)+".pdf"; }
+function visitReportHtml(v){
+  const d=v.form_data||{},secs=sectionPcts(d);
+  const headerSrc=document.querySelector(".printHeader img")?.src||"";
+  let h='<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;color:#111;background:#fff;padding:24px 28px;width:738px;box-sizing:border-box">';
+  if(headerSrc) h+='<div style="text-align:center;margin-bottom:8px"><img src="'+headerSrc+'" style="width:100%;max-height:120px;object-fit:contain"></div>';
+  h+='<h2 style="text-align:center;margin:6px 0;color:#0b3d5c">استمارة زيارة أخصائي الأنظمة المدرسية</h2>';
+  h+='<div style="text-align:center;background:#eef4f8;border:1px solid #c9d8e2;border-radius:8px;padding:8px;margin:10px 0;font-weight:700">النقاط: '+esc(v.total_score??"")+' — النسبة: '+esc(v.percentage??"")+'% — التقييم: '+esc(v.rating||"")+'</div>';
+  SECTIONS.forEach((sec,si)=>{
+    const rows=sec[1].map((it,ii)=>{ const val=d["f_"+si+"_"+ii];
+      if(val===undefined||val===null||String(val).trim()==="") return "";
+      return '<tr><td style="border:1px solid #ccc;padding:5px 8px;width:72%">'+esc(it[0])+'</td><td style="border:1px solid #ccc;padding:5px 8px;font-weight:700;text-align:center">'+esc(val)+'</td></tr>'; }).filter(Boolean).join("");
+    const ev=d.evidence?.[si];
+    if(!rows&&!ev) return;
+    h+='<h3 style="background:#0b3d5c;color:#fff;padding:6px 10px;border-radius:6px;margin:14px 0 6px;font-size:15px">'+esc(sec[0])+(secs[si]!==null&&si>=4?' — '+secs[si]+'%':"")+'</h3>';
+    if(rows) h+='<table style="width:100%;border-collapse:collapse;font-size:13px">'+rows+'</table>';
+    if(ev) h+='<p style="font-size:13px;margin:6px 0"><b>الأدلة والشواهد:</b> '+esc(ev)+'</p>';
+  });
+  if(d.recommendations?.length){ h+='<h3 style="background:#0b3d5c;color:#fff;padding:6px 10px;border-radius:6px;margin:14px 0 6px;font-size:15px">خطة المتابعة والتوصيات</h3><table style="width:100%;border-collapse:collapse;font-size:13px">'
+    +d.recommendations.map(r=>'<tr><td style="border:1px solid #ccc;padding:5px 8px">'+esc(r.text||"")+'</td><td style="border:1px solid #ccc;padding:5px 8px">'+esc(r.owner||"")+'</td><td style="border:1px solid #ccc;padding:5px 8px">'+esc(r.due||"")+'</td><td style="border:1px solid #ccc;padding:5px 8px">'+esc(r.status||"")+'</td></tr>').join("")+'</table>'; }
+  if(d.final_recommendation||d.next_visit_date) h+='<p style="font-size:13px"><b>التوصية الختامية:</b> '+esc(d.final_recommendation||"")+(d.next_visit_date?' — <b>الزيارة القادمة:</b> '+esc(d.next_visit_date):"")+'</p>';
+  const sig=(label,img,name,date)=>'<div style="flex:1;text-align:center;font-size:13px"><b>'+label+'</b>'+(img?'<div><img src="'+img+'" style="max-height:60px"></div>':'<div style="height:60px"></div>')+'<div>'+esc(name||"")+'</div><div>'+esc(date||"")+'</div></div>';
+  h+='<div style="display:flex;gap:20px;margin-top:18px">'+sig("توقيع المشرف القائم بالزيارة",d.signatures?.sig1,d.sig1name,d.sig1date)+sig("توقيع مدير المدرسة",d.signatures?.sig2,d.sig2name,d.sig2date)+'</div>';
+  return h+"</div>";
+}
+async function generateVisitPdf(v){
+  if(typeof html2pdf==="undefined") throw new Error("مكتبة توليد PDF غير محملة (تحقق من الاتصال بالإنترنت)");
+  const wrap=document.createElement("div");
+  wrap.style.cssText="position:fixed;top:0;inset-inline-start:-10000px;z-index:-1;background:#fff";
+  wrap.innerHTML=visitReportHtml(v); document.body.appendChild(wrap);
+  try{
+    const blob=await html2pdf().set({margin:[8,8,8,8],filename:pdfFileName(v),
+      image:{type:"jpeg",quality:0.92},html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff"},
+      jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},pagebreak:{mode:["css","legacy"]}})
+      .from(wrap.firstElementChild).outputPdf("blob");
+    return blob;
+  } finally { wrap.remove(); }
+}
+function downloadBlob(blob,name){ const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },4000); }
+async function shareVisitPdf(v){ if(!v) return;
+  toast("⏳ جارٍ توليد ملف PDF...");
+  let blob;
+  try{ blob=await generateVisitPdf(v); }
+  catch(e){ toast("تعذّر توليد PDF: "+e.message+" — يمكنك استخدام زر «طباعة / PDF» بديلًا.",true); return; }
+  const name=pdfFileName(v);
+  const file=new File([blob],name,{type:"application/pdf"});
+  shareCtx={v,blob,name};
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file],title:"زيارة أخصائي الأنظمة المدرسية — "+(v.school_name||""),
+      text:"استمارة زيارة "+(v.school_name||"")+" — "+(v.specialist_name||"")+" — "+(v.visit_date||"")});
+      logActivity("visit_share",{visit_id:v.id||null,method:"web_share",school:v.school_name||""});
+      toast("تمت مشاركة ملف PDF ✓"); return;
+    }catch(e){ if(e.name==="AbortError") return; /* أكمل للخيارات البديلة */ }
+  }
+  $("shareModal").classList.remove("hidden");
+}
+$("shareCloseBtn").onclick=()=>$("shareModal").classList.add("hidden");
+$("shareDownloadBtn").onclick=()=>{ if(!shareCtx) return; downloadBlob(shareCtx.blob,shareCtx.name);
+  logActivity("visit_share",{visit_id:shareCtx.v.id||null,method:"download",school:shareCtx.v.school_name||""});
+  toast("نُزّل ملف PDF في جهازك ✓"); $("shareModal").classList.add("hidden"); };
+$("shareEmailBtn").onclick=()=>{ if(!shareCtx) return; const v=shareCtx.v;
+  downloadBlob(shareCtx.blob,shareCtx.name);
+  const email=(v.form_data?.specialist_email||"").trim();
+  logActivity("visit_share",{visit_id:v.id||null,method:"email",school:v.school_name||""});
+  toast("نُزّل PDF — أرفقه يدويًا في رسالة الإيميل التي ستُفتح.");
+  $("shareModal").classList.add("hidden");
+  location.href="mailto:"+encodeURIComponent(email)+"?subject="+encodeURIComponent("استمارة زيارة أخصائي الأنظمة المدرسية — "+(v.school_name||"")+" — "+(v.visit_date||""))
+    +"&body="+encodeURIComponent(visitSummaryText(v)+"\n\n(أرفق ملف PDF المنزّل: "+shareCtx.name+")"); };
+$("shareWaBtn").onclick=()=>{ if(!shareCtx) return; const v=shareCtx.v;
+  downloadBlob(shareCtx.blob,shareCtx.name);
+  logActivity("visit_share",{visit_id:v.id||null,method:"whatsapp",school:v.school_name||""});
+  toast("نُزّل PDF — أرفقه يدويًا في محادثة واتساب.");
+  $("shareModal").classList.add("hidden");
+  window.open("https://wa.me/?text="+encodeURIComponent(visitSummaryText(v)+"\n\n(سأرفق ملف PDF: "+shareCtx.name+")"),"_blank"); };
+$("shareCopyBtn").onclick=async()=>{ if(!shareCtx) return; await copySummary(shareCtx.v);
+  logActivity("visit_share",{visit_id:shareCtx.v.id||null,method:"copy",school:shareCtx.v.school_name||""}); };
 
 /* ---- البيانات الأساسية ---- */
 async function loadReference(){
@@ -1163,14 +1262,16 @@ function renderVisits(){
       <button type="button" class="secondary" data-open="${v.id}">${editable?"فتح/تعديل":"فتح"}</button>
       <button type="button" class="ghost" data-copy="${v.id}">نسخ كقالب</button>
       <button type="button" class="ghost" data-email="${v.id}">📧 إيميل</button>
+      <button type="button" class="ghost" data-sharepdf="${v.id}">📤 مشاركة PDF</button>
       ${isAdminUser()&&visitStatus(v)!=="approved"?`<button type="button" class="ghost" data-approve="${v.id}">اعتماد</button>`:""}
+      ${isAdminUser()&&visitStatus(v)==="approved"?`<button type="button" class="ghost" data-unapprove="${v.id}">↩️ إلغاء الاعتماد</button>`:""}
       ${info.locked&&info.mine?`<button type="button" class="ghost" data-unlock="${v.id}">طلب فتح</button>`:""}
       ${(editable||isAdminUser())?`<button type="button" class="danger" data-del="${v.id}">حذف</button>`:""}
      </div></td></tr>`;
   }).join("");
   const bind=(attr,fn)=>document.querySelectorAll("["+attr+"]").forEach(b=>b.onclick=()=>fn(visits.find(v=>v.id===b.getAttribute(attr))));
-  bind("data-open",openVisit); bind("data-copy",copyAsTemplate); bind("data-email",emailVisit);
-  bind("data-approve",approveVisit); bind("data-unlock",requestUnlock);
+  bind("data-open",openVisit); bind("data-copy",copyAsTemplate); bind("data-email",emailVisit); bind("data-sharepdf",shareVisitPdf);
+  bind("data-approve",approveVisit); bind("data-unapprove",unapproveVisit); bind("data-unlock",requestUnlock);
   document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>deleteVisit(b.dataset.del));
 }
 async function deleteVisit(id){
@@ -1199,6 +1300,24 @@ async function approveVisit(v){ if(!v) return;
   toast("اعتُمدت الزيارة وقُفلت ✓"); await logActivity("visit_approve",{visit_id:v.id,school:v.school_name,owner_id:v.supervisor_id});
   await createVisitNotification("visit_approve",{visit_id:v.id,school:v.school_name||"",specialist:v.specialist_name||"",visit_date:v.visit_date||"",owner_id:v.supervisor_id});
   await loadVisits(); if(currentVisit?.id===v.id) openVisit(visits.find(x=>x.id===v.id)); }
+async function unapproveVisit(v){ if(!v||!isAdminUser()||visitStatus(v)!=="approved") return;
+  const expired=new Date(v.created_at).getTime()+5*86400000<=Date.now();
+  const unlockActive=v.unlock_until&&new Date(v.unlock_until).getTime()>Date.now();
+  const grantUnlock=expired&&!unlockActive;
+  const reason=prompt("↩️ تأكيد إلغاء اعتماد الزيارة\n\nالمدرسة: "+(v.school_name||"")+"\nالأخصائي: "+(v.specialist_name||"")+"\nتاريخ الزيارة: "+(v.visit_date||"")+"\n\nستعود الزيارة غير معتمدة ويُزال قفل الاعتماد، ويمكن إعادة اعتمادها لاحقًا."
+    +(grantUnlock?"\nانتهت فترة السماحية (5 أيام)، لذا سيُمنح صاحبها فتحًا استثنائيًا 24 ساعة للتعديل.":"\nيستطيع صاحبها تعديلها ضمن فترة السماحية المتبقية.")
+    +"\n\nسبب إلغاء الاعتماد (اختياري، يصل لصاحب الزيارة):","");
+  if(reason===null) return;
+  const patch={status:"submitted",approved_by:null,approved_at:null};
+  if(grantUnlock) patch.unlock_until=new Date(Date.now()+24*3600000).toISOString();
+  const {error}=await sb.from("visits").update(patch).eq("id",v.id);
+  if(error){ toast("تعذّر إلغاء الاعتماد: "+error.message+" (تأكد من تشغيل step13-visit-updates.sql)",true); return; }
+  const snapshot={visit_id:v.id,school:v.school_name||"",specialist:v.specialist_name||"",visit_date:v.visit_date||"",visit_number:v.form_data?.f_0_1||"",owner_id:v.supervisor_id,reason:reason.trim(),unlock_granted:grantUnlock};
+  await logActivity("visit_unapprove",snapshot);
+  await createVisitNotification("visit_unapprove",snapshot);
+  toast("أُلغي اعتماد الزيارة ✓"+(grantUnlock?" ومُنح صاحبها فتحًا استثنائيًا 24 ساعة للتعديل.":" يستطيع صاحبها تعديلها ضمن فترة السماحية المتبقية."));
+  await loadVisits(); if(currentVisit?.id===v.id) openVisit(visits.find(x=>x.id===v.id));
+  offerEmailNotification("إلغاء اعتماد",snapshot); }
 async function requestUnlock(v){ if(!v) return;
   const reason=prompt("سبب طلب فتح الزيارة المقفلة (سيصل للمدير):"); if(!reason?.trim()) return;
   const {error}=await sb.from("unlock_requests").insert({visit_id:v.id,requested_by:currentUser.id,reason:reason.trim()});
@@ -1386,10 +1505,10 @@ async function loadActivity(){ const body=$("activityBody"); if(!body) return;
   $("activityStatus").textContent="جارٍ التحميل...";
   const {data,error}=await sb.from("activity_log").select("*").order("created_at",{ascending:false}).limit(200);
   if(error){ $("activityStatus").textContent="سجل النشاط غير متاح بعد (شغّل ملف SQL الشامل): "+error.message; return; }
-  const names={visit_create:"إنشاء زيارة",visit_update:"تعديل زيارة",visit_delete:"حذف زيارة",visit_approve:"اعتماد زيارة",
+  const names={visit_create:"إنشاء زيارة",visit_update:"تعديل زيارة",visit_delete:"حذف زيارة",visit_approve:"اعتماد زيارة",visit_unapprove:"إلغاء اعتماد زيارة",
    supervisor_add:"إضافة مشرف",supervisor_enable:"تفعيل مشرف",supervisor_disable:"إيقاف مشرف",supervisor_update:"تحديث مشرف",
    import:"استيراد بيانات",email_visit:"إرسال إيميل",unlock_request:"طلب فتح",unlock_decide:"قرار فتح",
-   credentials_sent:"إرسال بيانات دخول",notification_email:"إشعار إيميل",password_reset_sent:"إرسال رابط استعادة",password_changed:"تغيير كلمة المرور",export_excel:"تصدير Excel",backup_json:"نسخة احتياطية",reference_update:"تعديل سجل أساسي",reference_delete:"حذف سجل أساسي"};
+   credentials_sent:"إرسال بيانات دخول",visit_share:"مشاركة زيارة PDF",notification_email:"إشعار إيميل",password_reset_sent:"إرسال رابط استعادة",password_changed:"تغيير كلمة المرور",export_excel:"تصدير Excel",backup_json:"نسخة احتياطية",reference_update:"تعديل سجل أساسي",reference_delete:"حذف سجل أساسي"};
   $("activityStatus").textContent="آخر "+(data||[]).length+" نشاطًا";
   body.innerHTML=(data||[]).map(a=>{ const p=profilesAll.find(x=>x.id===a.user_id);
     return `<tr><td>${fmtDateTime(a.created_at)}</td><td>${esc(p?.full_name||p?.email||"")}</td><td>${esc(names[a.action]||a.action)}</td><td>${esc(JSON.stringify(a.details||{}))}</td></tr>`; }).join("");
@@ -1426,10 +1545,12 @@ $("searchBox").addEventListener("input",()=>{ regPage=1; });
 $("prevPageBtn").onclick=()=>{ if(regPage>1){regPage--; renderVisits();} };
 $("nextPageBtn").onclick=()=>{ regPage++; renderVisits(); };
 $("emailBtn").onclick=()=>emailVisit();
+$("sharePdfBtn").onclick=()=>shareVisitPdf(currentVisitObject());
 $("deleteVisitBtn").onclick=()=>{ if(currentVisit) deleteVisit(currentVisit.id); };
 $("copySummaryBtn").onclick=()=>copySummary();
 $("copyTemplateBtn").onclick=()=>{ if(currentVisit) copyAsTemplate(currentVisit); };
 $("approveBtn").onclick=()=>approveVisit(currentVisit);
+$("unapproveBtn").onclick=()=>unapproveVisit(currentVisit);
 $("unlockReqBtn").onclick=()=>requestUnlock(currentVisit);
 document.addEventListener("change",e=>{ if(e.target.id==="attachInput"){
   const files=[...e.target.files];
@@ -1526,7 +1647,7 @@ function maybeAutoSmartNotes(){
   if(!notesUserEdited&&ta.value===lastSmartNotes){ const txt=smartNotesText(); if(txt&&txt!==ta.value){ ta.value=txt; lastSmartNotes=txt; } }
 }
 /* إشعارات النظام وسجل المتابعة */
-const ACTION_NAMES={visit_create:"إنشاء",visit_update:"تعديل",visit_delete:"حذف",visit_approve:"اعتماد",
+const ACTION_NAMES={visit_create:"إنشاء",visit_update:"تعديل",visit_delete:"حذف",visit_approve:"اعتماد",visit_unapprove:"إلغاء اعتماد",
   unlock_request:"طلب فتح",unlock_decide:"قرار فتح",email_visit:"إرسال إيميل للأخصائي",notification_email:"إشعار إيميل"};
 async function loadActivityData(){
   try{ const {data}=await sb.from("activity_log").select("*").order("created_at",{ascending:false}).limit(500); activityAll=data||[]; }catch(_){ activityAll=[]; }
@@ -1551,14 +1672,14 @@ function renderVisitHistory(){
   box.classList.remove("hidden");
   box.innerHTML="<b>🧾 سجل متابعة الزيارة</b>"+
     (h.length?("<div>آخر عملية: "+esc(lastOpText(currentVisit.id))+"</div><ul style=\"margin:6px 0;padding-inline-start:18px\">"+
-      h.slice(0,8).map(a=>"<li>"+esc(ACTION_NAMES[a.action])+" — بواسطة "+esc(actorName(a)||"—")+" — "+fmtDateTime(a.created_at)+"</li>").join("")+"</ul>")
+      h.slice(0,8).map(a=>"<li>"+esc(ACTION_NAMES[a.action])+" — بواسطة "+esc(actorName(a)||"—")+" — "+fmtDateTime(a.created_at)+(a.details?.reason?" — السبب: "+esc(a.details.reason):"")+"</li>").join("")+"</ul>")
      :"<div>لا توجد عمليات مسجلة بعد لهذه الزيارة.</div>");
 }
 function notificationText(n){
   const d=n.details||{};
-  return "🔔 "+({visit_delete:"حُذفت زيارة",visit_update:"عُدّلت زيارة",visit_approve:"اعتُمدت زيارة"}[n.event_type]||n.event_type)
+  return "🔔 "+({visit_delete:"حُذفت زيارة",visit_update:"عُدّلت زيارة",visit_approve:"اعتُمدت زيارة",visit_unapprove:"أُلغي اعتماد زيارة"}[n.event_type]||n.event_type)
     +" — "+(n.school_name||d.school||"")+" / "+(n.specialist_name||d.specialist||"")
-    +" — بواسطة "+(n.actor_name||"")+" — "+fmtDateTime(n.created_at);
+    +" — بواسطة "+(n.actor_name||"")+" — "+fmtDateTime(n.created_at)+(d.reason?" — السبب: "+d.reason:"");
 }
 async function createVisitNotification(eventType,snap){
   try{
@@ -1570,7 +1691,7 @@ async function createVisitNotification(eventType,snap){
     const rows=[...recipients].map(uid=>({user_id:uid,actor_id:currentUser.id,
       actor_name:currentProfile?.full_name||currentUser.email,event_type:eventType,
       visit_id:snap.visit_id||null,school_name:snap.school||"",specialist_name:snap.specialist||"",
-      details:{visit_date:snap.visit_date||"",visit_number:snap.visit_number||"",owner_id:snap.owner_id||null}}));
+      details:{visit_date:snap.visit_date||"",visit_number:snap.visit_number||"",owner_id:snap.owner_id||null,reason:snap.reason||"",unlock_granted:!!snap.unlock_granted}}));
     const {error}=await sb.from("notifications").insert(rows);
     if(error) console.warn("notifications:",error.message);
   }catch(e){ console.warn(e); }
@@ -1589,6 +1710,8 @@ function offerEmailNotification(kind,snap){
     "الوقت: "+new Date().toLocaleString("ar-OM"),
     "المدرسة: "+(snap.school||""),"الأخصائي: "+(snap.specialist||""),
     "رقم الزيارة: "+(snap.visit_number||""),"تاريخ الزيارة: "+(snap.visit_date||""),
+    ...(snap.reason?["السبب: "+snap.reason]:[]),
+    ...(snap.unlock_granted?["مُنح صاحب الزيارة فتحًا استثنائيًا 24 ساعة للتعديل."]:[]),
     "رابط الاستمارة: https://nho2966-dot.github.io/school-systems-supervisor-form/"].join("\n");
   logActivity("notification_email",{visit_id:snap.visit_id,kind,to:[...emails]});
   location.href="mailto:"+[...emails].map(encodeURIComponent).join(",")+"?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);
