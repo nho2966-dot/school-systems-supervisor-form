@@ -419,6 +419,40 @@ header .hdrIn{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"logo
  .printHeader{display:block!important;text-align:right;margin:0 0 10px}
  .printHeader img{margin:0;max-width:120mm;max-height:34mm}
 }
+
+/* ===== ministry-white-bar: شريط أبيض كامل العرض أعلى كل صفحة ===== */
+header{padding:0}
+header .hdrIn{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"logo logo" "title tools";max-width:none;margin:0;row-gap:10px;align-items:center}
+#siteLogos{grid-area:logo;width:100%;max-width:none;box-sizing:border-box;background:#fff;color:#111;padding:calc(8px + env(safe-area-inset-top)) max(clamp(12px,2.4vw,38px),env(safe-area-inset-left),env(safe-area-inset-right)) 8px;border-bottom:1px solid #d7e0e8;box-shadow:0 2px 10px rgba(15,40,70,.14);justify-content:flex-start}
+#siteLogos .ministryLogo img{max-width:min(420px,72vw);max-height:72px;filter:none}
+.hdrTitle{grid-area:title;padding-inline-start:max(clamp(12px,2.4vw,38px),env(safe-area-inset-right));padding-bottom:14px;min-width:0}
+.topTools{grid-area:tools;padding-inline-end:max(clamp(12px,2.4vw,38px),env(safe-area-inset-left));padding-bottom:14px}
+#a11yPanel{margin:0 max(clamp(12px,2.4vw,38px),env(safe-area-inset-left),env(safe-area-inset-right)) 14px}
+#loginView{overflow:hidden}
+#loginLogos{background:#fff;color:#111;margin:-16px -16px 14px;padding:10px 16px;border-bottom:1px solid #d7e0e8;box-shadow:0 2px 10px rgba(15,40,70,.12)}
+#loginLogos .ministryLogo{justify-content:flex-start}
+#loginLogos .ministryLogo img{max-width:min(380px,86%);max-height:80px}
+#loginLogos .mOnDarkLogin{display:none!important}
+html[data-theme="dark"] #loginLogos .mOnLight{display:block!important}
+@media(max-width:760px){
+ header{padding:0}
+ header .hdrIn{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"logo logo" "title tools";row-gap:8px}
+ #siteLogos{padding-top:calc(6px + env(safe-area-inset-top));padding-bottom:6px}
+ #siteLogos .ministryLogo img{width:min(64vw,300px);max-width:64vw;max-height:60px}
+ .hdrTitle{padding-bottom:10px}.topTools{padding-bottom:10px}
+ #loginLogos{margin:-13px -13px 12px;padding:8px 13px}
+ #loginLogos .ministryLogo img{max-width:min(72vw,320px);max-height:68px}
+}
+@media print{
+ header{display:none!important}
+ .printHeader{display:block!important;background:#fff;width:100%;box-sizing:border-box;margin:0 0 12px;padding:0;text-align:right;page-break-inside:avoid;break-inside:avoid}
+}
+
+.barLogos{display:flex;justify-content:space-between;align-items:center;gap:16px;width:100%;box-sizing:border-box}
+.barLogoR,.barLogoL{display:flex;align-items:center;min-width:0}
+.barLogoR{justify-content:flex-start}.barLogoL{justify-content:flex-end;margin-inline-start:auto}
+.barLogos img{width:auto;height:auto;object-fit:contain;display:block;max-width:min(var(--bw,420px),44vw);max-height:min(var(--bh,72px),72px)}
+@media(max-width:760px){.barLogos{gap:10px}.barLogos img{max-width:min(var(--bw,420px),45vw);max-height:min(var(--bh,72px),56px)}}
 </style>
 </head>
 <body>
@@ -792,7 +826,7 @@ const REASON_CATS=["نقص أجهزة/بنية","ضعف شبكة/إنترنت","
 function needsReason(kind,val){ return (kind==="duty"&&(val==="جزئيًا"||val==="لا"))||(kind==="check"&&val==="لا"); }
 function reasonText(r){ if(!r) return ""; return [r.cat,r.text].filter(x=>String(x||"").trim()).join(" — "); }
 function itemReason(data,si,ii){ return data?.item_reasons?.[si+"_"+ii]||null; }
-const APP_VERSION="2026.12.21-25";
+const APP_VERSION="2026.12.21-26";
 const DEFAULT_SECTIONS=JSON.parse(JSON.stringify(SECTIONS));
 const DEFAULT_PRIVATE_SECTIONS=JSON.parse(JSON.stringify(PRIVATE_SECTIONS));
 let currentVisitType="specialist";
@@ -4588,12 +4622,18 @@ function logoRow(place,forPrint){
   return '<div class="logoRow" style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;width:100%">'
     +list.map(l=>'<div style="flex:1 1 auto;display:flex;justify-content:'+(l.align==="left"?"flex-end":l.align==="center"?"center":"flex-start")+'">'+logoImg(l,forPrint)+'</div>').join("")+"</div>";
 }
+function barLogoSrcs(){ const oh=officialHeader();
+  return {oh,right:(oh.src||OFFICIAL_SRC),left:(oh.leftEnabled!==false?oh.leftSrc:"")}; }
+function barLogosHtml(forReport){ const {oh,right,left}=barLogoSrcs(); let h="";
+  const rImg=(oh.enabled!==false&&right)?'<div class="barLogoR" style="--bw:'+(oh.width||420)+'px;--bh:'+(oh.height||72)+'px"><img src="'+right+'" alt="شعار سلطنة عُمان — وزارة التعليم"'+(forReport?' style="width:auto;height:auto;max-width:min('+(oh.width||420)+'px,46%);max-height:'+(oh.height||72)+'px;object-fit:contain;display:block"':"")+"></div>":"";
+  const lImg=left?'<div class="barLogoL" style="--bw:'+(oh.leftWidth||220)+'px;--bh:'+(oh.leftHeight||72)+'px"><img src="'+left+'" alt="الشعار الأيسر"'+(forReport?' style="width:auto;height:auto;max-width:min('+(oh.leftWidth||220)+'px,46%);max-height:'+(oh.leftHeight||72)+'px;object-fit:contain;display:block"':"")+"></div>":"";
+  if(rImg||lImg)h='<div class="barLogos"'+(forReport?' style="display:flex;justify-content:space-between;align-items:center;gap:16px;width:100%;box-sizing:border-box"':"")+">"+rImg+lImg+"</div>";
+  return h; }
 window.logosReportHtml=function(){
-  const oh=officialHeader(); let h="";
-  const src=OFFICIAL_SRC;
-  if(oh.enabled!==false&&src) h+='<div style="display:flex;justify-content:flex-start;margin-bottom:8px"><img src="'+src+'" alt="الترويسة الرسمية" style="width:auto;height:auto;max-width:'+(oh.width||460)+'px;max-height:'+(oh.height||120)+'px;object-fit:contain;display:block"></div>';
-  const extra=logoRow("report",true); if(extra)h+='<div style="margin-bottom:8px">'+extra+"</div>";
-  return h;
+  let inner=barLogosHtml(true);
+  const extra=logoRow("report",true); if(extra)inner+='<div style="margin-top:6px">'+extra+"</div>";
+  if(!inner)return "";
+  return '<div class="ministryBar" style="background:#fff;width:100%;box-sizing:border-box;padding:8px 12px;margin:0 0 12px;border-bottom:1px solid #d7e0e8;box-shadow:0 2px 8px rgba(15,40,70,.12);page-break-inside:avoid;break-inside:avoid">'+inner+"</div>";
 };
 window.logosFooterHtml=function(){ const f=logoRow("footer",true);
   return f?'<div style="margin-top:16px;border-top:1px solid #ccc;padding-top:8px">'+f+"</div>":""; };
@@ -4612,13 +4652,8 @@ function renderLogos(){
   const oh=officialHeader();
   const ph=document.querySelector(".printHeader");
   if(ph){ ph.innerHTML=window.logosReportHtml(); ph.style.display=""; }
-  const ministryFor=place=>{ if(oh.enabled===false)return "";
-    const st=' style="--ohW:'+(oh.width||460)+'px;--ohH:'+(oh.height||96)+'px"';
-    const alt='شعار سلطنة عُمان — وزارة التعليم';
-    if(place==="header")return '<div class="ministryLogo"'+st+'><img class="mOnDark" src="'+MINISTRY_LIGHT+'" alt="'+alt+'"></div>';
-    return '<div class="ministryLogo"'+st+'><img class="mOnLight" src="'+OFFICIAL_SRC+'" alt="'+alt+'"><img class="mOnDarkLogin" src="'+MINISTRY_LIGHT+'" alt="" aria-hidden="true"></div>'; };
-  const sl=$("siteLogos"); if(sl){ sl.innerHTML=ministryFor("header")+logoRow("header"); sl.style.display=sl.innerHTML?"":"none"; }
-  const ll=$("loginLogos"); if(ll){ ll.innerHTML=ministryFor("login")+logoRow("login"); ll.style.display=ll.innerHTML?"":"none"; }
+  const sl=$("siteLogos"); if(sl){ sl.innerHTML=barLogosHtml(false)+logoRow("header"); sl.style.display=sl.innerHTML?"":"none"; }
+  const ll=$("loginLogos"); if(ll){ ll.innerHTML=barLogosHtml(false)+logoRow("login"); ll.style.display=ll.innerHTML?"":"none"; }
   const pf=$("printFooterLogos"); if(pf)pf.innerHTML=logoRow("footer",true);
 }
 window.renderLogos=renderLogos;
@@ -4670,16 +4705,31 @@ window.renderAppearance=function(){
    +'<p class="muted">أدرج أكثر من شعار في ترويسة الموقع أو شاشة الدخول أو رأس الاستمارة/التقرير أو تذييله، مع تحديد الموضع والحجم. تُحفظ نسبة الأبعاد بدقة دون أي تمديد. تُضغط الصور في المتصفح (أقصى عرض 800px) وتُحفظ في الإعدادات؛ يُفضّل بقاء مجموعها أقل من نحو 1.5MB حتى لا يتضخم ملف الإعدادات.</p>'
    +'<div class="toolbar"><label>رفع شعارات <input type="file" id="logoFiles" accept="image/*" multiple></label>'
    +'<span class="muted" id="logoTotal"></span></div>'
-   +'<div style="border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:10px"><b>الترويسة الرسمية الحالية</b> '
-   +'<label><input type="checkbox" id="ohEnabled" '+(oh.enabled!==false?"checked":"")+'> إظهارها في رأس التقارير</label> '
-   +'<label>الموضع <select id="ohAlign">'+[["right","يمين"],["center","وسط"],["left","يسار"]].map(([v,l])=>'<option value="'+v+'"'+(oh.align===v?" selected":"")+">"+l+"</option>").join("")+'</select></label> '
-   +'<label>أقصى عرض <input type="number" id="ohW" min="80" max="900" value="'+(oh.width||460)+'" style="width:80px"> px</label> '
-   +'<label>أقصى ارتفاع <input type="number" id="ohH" min="30" max="300" value="'+(oh.height||96)+'" style="width:80px"> px</label></div>'
+   +'<div style="border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:10px"><b>شريط الشعارات الأبيض أعلى كل صفحة</b>'
+   +'<p class="muted">شعار الوزارة على اليمين ويمكن استبداله، وشعار آخر اختياري على اليسار. يظهران في جميع الشاشات والاستمارات والطباعة وPDF بنسبة أبعاد محفوظة دون قص، ويُحفظان في إعدادات النظام لجميع المستخدمين بعد الحفظ.</p>'
+   +'<div style="display:flex;flex-wrap:wrap;gap:14px">'
+   +'<div style="flex:1 1 260px;border:1px solid var(--border);border-radius:10px;padding:10px;background:#fff;color:#111"><b>الشعار الأيمن — الوزارة</b><br>'
+   +'<img src="'+(oh.src||OFFICIAL_SRC)+'" alt="شعار الوزارة الحالي" style="width:auto;height:auto;max-width:100%;max-height:76px;object-fit:contain;display:block;margin:8px 0">'
+   +'<label>استبداله بصورة <input type="file" id="ohFile" accept="image/*"></label><br>'
+   +'<label><input type="checkbox" id="ohEnabled" '+(oh.enabled!==false?"checked":"")+'> مفعّل</label> '
+   +'<label>أقصى عرض <input type="number" id="ohW" min="80" max="900" value="'+(oh.width||420)+'" style="width:80px"> px</label> '
+   +'<label>أقصى ارتفاع <input type="number" id="ohH" min="30" max="300" value="'+(oh.height||72)+'" style="width:80px"> px</label><br>'
+   +'<button type="button" class="ghost" onclick="restoreMinistryLogo()">♻️ استعادة شعار الوزارة الافتراضي</button></div>'
+   +'<div style="flex:1 1 260px;border:1px solid var(--border);border-radius:10px;padding:10px;background:#fff;color:#111"><b>الشعار الأيسر</b><br>'
+   +(oh.leftSrc?'<img src="'+oh.leftSrc+'" alt="الشعار الأيسر الحالي" style="width:auto;height:auto;max-width:100%;max-height:76px;object-fit:contain;display:block;margin:8px 0">':'<p class="muted">لا شعار أيسر بعد.</p>')
+   +'<label>'+(oh.leftSrc?"استبداله بصورة":"إضافة صورة")+' <input type="file" id="leftLogoFile" accept="image/*"></label><br>'
+   +'<label><input type="checkbox" id="leftEnabled" '+(oh.leftEnabled!==false?"checked":"")+'> مفعّل</label> '
+   +'<label>أقصى عرض <input type="number" id="leftW" min="40" max="900" value="'+(oh.leftWidth||220)+'" style="width:80px"> px</label> '
+   +'<label>أقصى ارتفاع <input type="number" id="leftH" min="20" max="300" value="'+(oh.leftHeight||72)+'" style="width:80px"> px</label><br>'
+   +(oh.leftSrc?'<button type="button" class="danger" onclick="deleteLeftLogo()">حذف الشعار الأيسر</button>':"")+'</div>'
+   +'</div></div>'
    +'<div id="logoList"></div>'
    +'<div class="actions"><button type="button" onclick="saveLogos()">💾 حفظ الشعارات وتطبيقها على الجميع</button></div></div>';
   $("adminContent").innerHTML=h;
   renderLogoList();
   const lf=$("logoFiles"); if(lf)lf.addEventListener("change",onLogoFiles);
+  const ohf=$("ohFile"); if(ohf)ohf.addEventListener("change",e=>onBarLogoFile(e,"right"));
+  const llf=$("leftLogoFile"); if(llf)llf.addEventListener("change",e=>onBarLogoFile(e,"left"));
 };
 function readThemeDraft(){ const d=themeDraft||{};
   return {...d,name:$("thName").value.trim()||d.name||"ثيم مخصص",dark:$("thDark").checked,
@@ -4707,7 +4757,18 @@ window.deleteCustomTheme=async function(id){ if(!confirm("حذف هذا الثي
   if(appearance().themeId===id)appearance().themeId=DEFAULT_THEME.id;
   applyAppearance(); await saveAppConfig("حذف ثيم مخصص"); renderAppearance(); };
 
-function logoTotalKb(){ return Math.round(logos().reduce((s,l)=>s+(l.src?l.src.length:0),0)*0.75/1024); }
+function logoTotalKb(){ const oh=officialHeader();
+  return Math.round((logos().reduce((s,l)=>s+(l.src?l.src.length:0),0)+(oh.src?oh.src.length:0)+(oh.leftSrc?oh.leftSrc.length:0))*0.75/1024); }
+async function onBarLogoFile(e,side){ const f=(e.target.files||[])[0]; if(!f)return;
+  toast("⏳ جارٍ ضغط الشعار..."); try{ const src=await compressLogo(f); const oh=officialHeader();
+    if(side==="right"){ oh.src=src; oh.enabled=true; } else { oh.leftSrc=src; oh.leftEnabled=true; }
+    renderLogos(); renderAppearance();
+    toast("أُضيف الشعار — اضبط الحجم ثم اضغط حفظ الشعارات لتطبيقه على الجميع ✓");
+  }catch(_){ toast("تعذّرت قراءة الصورة: "+f.name,true); } e.target.value=""; }
+window.restoreMinistryLogo=function(){ const oh=officialHeader(); delete oh.src; oh.enabled=true;
+  renderLogos(); renderAppearance(); toast("استُعيد شعار الوزارة الافتراضي — احفظ لتطبيقه على الجميع"); };
+window.deleteLeftLogo=function(){ if(!confirm("حذف الشعار الأيسر؟"))return; const oh=officialHeader();
+  delete oh.leftSrc; renderLogos(); renderAppearance(); toast("حُذف الشعار الأيسر — احفظ لتطبيقه على الجميع"); };
 function renderLogoList(){
   const box=$("logoList"); if(!box)return;
   const tot=$("logoTotal"); if(tot)tot.textContent="عدد الشعارات: "+logos().length+" — الحجم التقريبي: "+logoTotalKb()+"KB";
@@ -4765,9 +4826,12 @@ async function onLogoFiles(e){
 }
 window.saveLogos=async function(){
   const oh=officialHeader();
-  oh.enabled=$("ohEnabled").checked; oh.align=$("ohAlign").value;
-  oh.width=Math.min(900,Math.max(80,Number($("ohW").value)||460));
-  oh.height=Math.min(300,Math.max(30,Number($("ohH").value)||96));
+  oh.enabled=$("ohEnabled").checked; oh.align="right";
+  oh.width=Math.min(900,Math.max(80,Number($("ohW").value)||420));
+  oh.height=Math.min(300,Math.max(30,Number($("ohH").value)||72));
+  oh.leftEnabled=$("leftEnabled").checked;
+  oh.leftWidth=Math.min(900,Math.max(40,Number($("leftW").value)||220));
+  oh.leftHeight=Math.min(300,Math.max(20,Number($("leftH").value)||72));
   appearance().showHeader=oh.enabled;
   if(logoTotalKb()>1500&&!confirm("حجم الشعارات التقريبي "+logoTotalKb()+"KB كبير وقد يبطئ تحميل الإعدادات. المتابعة؟"))return;
   renderLogos(); await saveAppConfig("تحديث الشعارات"); renderAppearance();
@@ -4965,6 +5029,7 @@ window.showPostSaveOptions=function(v,isNew){
 
 /* ===== مستجدات النظام والتحديث التلقائي ===== */
 const CHANGELOG={
+ "2026.12.21-26":["شعار الوزارة داخل شريط أبيض بعرض الصفحة كاملًا في أعلى كل صفحة لا يعلوه شيء، يمينًا بنسخة النص الداكن مع حد وظل خفيف يميّزه عن الثيم، في ترويسة الموقع وشاشة الدخول والاستمارة والطباعة وPDF وتقارير الأقسام والملخص. ومن إدارة الشعارات بلوحة الأدمن يمكن استبدال شعار الوزارة الأيمن وإضافة شعار آخر على اليسار مع تفعيل وحجم كل منهما وحفظهما لجميع المستخدمين."],
  "2026.12.21-25":["إصلاح اتجاه شعار الوزارة وحجمه على الجوال ليظهر الخنجر يمينًا ونص «وزارة التعليم» مقروءًا بوضوح دون انعكاس، وإبراز الخنجر بحجم واضح متناسق مع النص، وإظهار اسم المستخدم كاملًا بسطرين عند الحاجة دون قص."],
  "2026.12.21-25":["شعار الوزارة أُعيد بناؤه من الترويسة الرسمية بخنجر بارز ونص «وزارة التعليم» واضح باتجاه صحيح، وصار أول عنصر في أعلى كل صفحة: ترويسة الموقع وشاشة الدخول والاستمارة والطباعة وPDF وتقارير الأقسام والملخص، يمينًا ومتناسقًا دون خلفية بيضاء."],
  "2026.12.21-23":["شعار الوزارة المعدّل في جميع الشاشات والاستمارات: الخنجر و«وزارة التعليم» فقط دون المديرية ودون خلفية بيضاء، مندمج مع خلفية الثيم في ترويسة الموقع وشاشة الدخول، وبنسخة نص داكن في الاستمارة والطباعة وPDF وتقارير الأقسام والملخص."],
